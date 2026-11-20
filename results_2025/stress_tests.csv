@@ -1,0 +1,15 @@
+test,battery,peak_window_mw,cost_k,unserved_mwh,savings_noexport_k,savings_export_k,exported_mwh
+normal,No BESS,44.08,55.56,0.0,,,
+normal,10 MW x 4h,34.8,54.9,0.0,,,
+normal,20 MW x 4h,28.16,54.33,0.0,,,
+normal,20 MW x 8h,24.08,53.39,0.0,,,
+normal,50 MW x 4h,16.4,53.08,0.0,,,
+one chiller out,No BESS,47.69,56.25,0.0,,,
+one chiller out,10 MW x 4h,38.41,55.57,0.0,,,
+one chiller out,20 MW x 4h,31.77,54.98,0.0,,,
+one chiller out,20 MW x 8h,27.69,54.0,0.0,,,
+one chiller out,50 MW x 4h,20.01,53.66,0.0,,,
+export allowed (annual),10 MW x 4h,,,,320.99,320.99,0.0
+export allowed (annual),20 MW x 4h,,,,633.76,633.76,0.0
+export allowed (annual),20 MW x 8h,,,,920.1,920.1,0.0
+export allowed (annual),50 MW x 4h,,,,1108.25,1183.87,19558.94

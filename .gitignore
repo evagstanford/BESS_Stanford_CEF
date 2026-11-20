@@ -1,0 +1,12 @@
+# Stanford load data (not for redistribution)
+261111 Electric Load Data Request.xlsx
+*.xlsx
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Raw OASIS downloads (converted copies are data/lmp_*_dlap.csv)
+data/oasis_dlap_*/
+
+.DS_Store
