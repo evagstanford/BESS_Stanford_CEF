@@ -29,9 +29,9 @@ so 2022 (heat wave) and Jan–Aug 2023 must come from another source (e.g. GridS
 **2022 now loaded** (`lmp_2022_dlap.csv`, from GridStatus exports in `data/gridstatus/`).
 
 **Data to-do (GridStatus account limit reached):**
-- [ ] Month-end days missing from every GridStatus export (2022: Jan 31, Feb 28, Mar 31, … Dec 31; 2023: Jan 31, Feb 28, Mar 31).
-  The export treats the end date as exclusive, so set it to the 1st of the next month. These days are skipped in the 2022 run, so 2022 annual savings read about 3% low.
-- [ ] Apr–Aug 2023 (needed only if 2023 is used as a full year). Jan–Mar 2023 are converted in `data/scratch_2023_jfm.csv`, and Sep–Dec 2023 are in `lmp_2023_dlap.csv`.
+- [ ] Month-end days missing from the earlier GridStatus exports: all 12 for 2022 (Jan 31 … Dec 31), plus Jan 31, Feb 28 and Mar 31 of 2023.
+  The export treats the end date as exclusive, so set it to the 1st of the next month. These days are skipped in the runs, so 2022 annual savings read about 3% low and 2023 about 1% low.
+- [x] Apr–Aug 2023. `data/lmp_2023_dlap.csv` now covers the full year (362/365 days): Jan–Aug from `data/gridstatus/2023-*.csv` and Sep–Dec from OASIS. Results are in `results_2023/` (stress day 2023-08-15).
 
 To pull more: `python prep_caiso_lmp.py --urls --year 2025` prints the 12 monthly OASIS links (31-day cap per query);
 `python prep_caiso_lmp.py downloads/*.zip --out data/lmp_2025_dlap.csv` converts them (GMT → Pacific time, total LMP only).
