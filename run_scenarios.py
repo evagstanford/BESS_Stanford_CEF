@@ -81,6 +81,7 @@ print(annual[["growth", "battery", "energy_savings_k$", "max_peak_window_mw",
               "unserved_mwh", "days_with_shed"]].round(1).to_string(index=False))
 
 # ---------------------------------------------------------------- 2. day charts
+FULL = bats[1].soc_max   # 'full battery' = max allowed SOC (95%)
 hw_day = pd.Timestamp(a.heatwave)
 if a.typical == "auto":
     # summer weekday (Jun-Sep) whose total-load peak is closest to the median
@@ -98,32 +99,62 @@ def day_slice(day):
     return df.loc[str(day.date())]
 
 
-def dispatch_chart(day, mode, gscale, fname, title):
+GRID_COL = "#00B4FF"   # grid import: bright light blue for every battery, drawn on top
+LOAD_COL = "#8C8C8C"   # load: gray
+LMP_COL = "#E65C00"    # LMP: dark orange, dotted
+
+
+def dispatch_chart(day, mode, gscale, fname, title, soc_start=None, soc_end="same"):
+    from matplotlib.patches import Patch
+    from matplotlib.lines import Line2D
     g = day_slice(day)
-    fig, axes = plt.subplots(len(bats), 1, figsize=(10, 2.3 * len(bats)), sharex=True)
+    fig, axes = plt.subplots(len(bats), 1, figsize=(10, 2.5 * len(bats)), sharex=True)
     t = g.index
+    dt = t[1] - t[0]
+    win_lo = t[0].normalize() + pd.Timedelta(hours=site.peak_start_hr)
+    win_hi = t[0].normalize() + pd.Timedelta(hours=site.peak_end_hr)
     for ax, b in zip(axes, bats):
-        r = m.solve_day(g.total_mw.values * gscale, pr.loc[t, "lmp"].values, t.hour, b, site, mode=mode)
+        r = m.solve_day(g.total_mw.values * gscale, pr.loc[t, "lmp"].values, t.hour, b, site, mode=mode,
+                        soc_start=soc_start, soc_end=soc_end)
         L = g.total_mw.values * gscale
-        ax.axvspan(t[64], t[83], color="#FFE8B0", alpha=.5, lw=0)
-        ax.plot(t, L, color="k", lw=1, label="load")
-        ax.plot(t, r["grid"], color=COL[b.name], lw=2, label="grid import")
-        ax.fill_between(t, L, r["grid"], where=r["grid"] < L, color="#2CA02C", alpha=.35, label="battery discharge")
-        ax.fill_between(t, L, r["grid"], where=r["grid"] > L, color="#FF7F0E", alpha=.35, label="battery charge")
+        ax.axvspan(win_lo, win_hi, color="#FFE8B0", alpha=.6, lw=0, zorder=0)
+        ax.text(win_lo + (win_hi - win_lo) / 2, 0.97, "4-9 PM peak window",
+                transform=ax.get_xaxis_transform(), ha="center", va="top",
+                fontsize=7, color="#8A6D00", zorder=6)
+        ax.fill_between(t, L, r["grid"], where=r["grid"] < L, color="#2CA02C", alpha=.35, lw=0, zorder=1)
+        ax.fill_between(t, L, r["grid"], where=r["grid"] > L, color="#FF7F0E", alpha=.35, lw=0, zorder=1)
         if r["unserved"].sum() > 0:
-            ax.fill_between(t, r["grid"], r["grid"] + r["unserved"], color="red", alpha=.6, label="unserved")
-        ax.axhline(site.import_limit_mw, color="red", ls="--", lw=1)
+            ax.fill_between(t, r["grid"], r["grid"] + r["unserved"], color="red", alpha=.6, lw=0, zorder=2)
+        ax.axhline(site.import_limit_mw, color="red", ls="--", lw=1, zorder=3)
+        ax.plot(t, L, color=LOAD_COL, lw=1.2, zorder=4)
+        ax.plot(t, r["grid"], color=GRID_COL, lw=2.2, zorder=5)
         ax.set_ylabel("MW")
         ax.set_title(f"{b.name}: cost ${r['energy_cost']/1e3:,.0f}k, 4-9 PM peak {r['peak_window_mw']:.1f} MW"
-                     + (f", unserved {r['unserved_mwh']:.1f} MWh" if r['unserved_mwh'] > 0 else ""),
+                     + (f", unserved {r['unserved_mwh']:.1f} MWh" if r['unserved_mwh'] > 0 else "")
+                     + (f", pre-charge used {r['soc_drawdown_mwh']:.1f} MWh" if r['soc_drawdown_mwh'] > 0.05 else ""),
                      fontsize=9, loc="left")
+        ax.tick_params(labelbottom=True, labelsize=8)     # time labels on every panel
+        ax.set_xlim(t[0], t[-1] + dt)
     ax2 = axes[0].twinx()
-    ax2.plot(t, pr.loc[t, "lmp"].values, color="#999", lw=.8, ls=":")
-    ax2.set_ylabel("LMP $/MWh", color="#999", fontsize=8)
-    axes[0].legend(fontsize=7, ncol=5, loc="upper left")
+    ax2.plot(t, pr.loc[t, "lmp"].values, color=LMP_COL, lw=1.3, ls=":")
+    ax2.set_ylabel("LMP $/MWh", color=LMP_COL, fontsize=8); ax2.tick_params(colors=LMP_COL, labelsize=8)
+    axes[-1].xaxis.set_major_locator(matplotlib.dates.HourLocator(byhour=range(0, 24, 3)))
     axes[-1].xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%H:%M"))
+    axes[-1].set_xlabel("time of day")
+    handles = [
+        Line2D([], [], color=LOAD_COL, lw=1.2, label="load"),
+        Line2D([], [], color=GRID_COL, lw=2.2, label="grid import"),
+        Patch(color="#2CA02C", alpha=.35, label="battery discharge"),
+        Patch(color="#FF7F0E", alpha=.35, label="battery charge"),
+        Patch(color="red", alpha=.6, label="unserved load"),
+        Line2D([], [], color="red", ls="--", lw=1, label=f"{site.import_limit_mw:.0f} MW import limit"),
+        Patch(color="#FFE8B0", alpha=.6, label="4-9 PM peak window (no charging)"),
+        Line2D([], [], color=LMP_COL, ls=":", lw=1.3, label="LMP, right axis (top panel)"),
+    ]
     fig.suptitle(title, fontsize=11)
-    fig.tight_layout()
+    fig.legend(handles=handles, loc="upper center", ncol=4, fontsize=7.5, frameon=False,
+               bbox_to_anchor=(0.5, 0.975))
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
     fig.savefig(f"{a.out}/{fname}", dpi=130)
     plt.close(fig)
 
@@ -133,6 +164,13 @@ for gs in (1.0, max(growth)):
         for day, lab in ((hw_day, "heatwave"), (typ_day, "typical")):
             dispatch_chart(day, mode, gs, f"dispatch_{lab}_{mode}_g{gs:.1f}.png",
                            f"{lab.title()} day {day.date()}  |  objective: min {mode}  |  load x{gs:.1f}")
+# sensitivity: battery starts the heat-wave day full (charged the night before) and
+# may end it at the 5% floor, instead of start = end = 50%
+for gs in (1.0, max(growth)):
+    dispatch_chart(hw_day, "peak", gs, f"dispatch_heatwave_peak_g{gs:.1f}_fullstart.png",
+                   f"Heatwave day {hw_day.date()}  |  objective: min peak  |  load x{gs:.1f}  |  "
+                   f"battery starts full ({FULL:.0%}), may end at {bats[1].soc_min:.0%}",
+                   soc_start=FULL, soc_end="free")
 
 # ---------------------------------------------------------------- 3. tradeoff
 print("3. tradeoff curves ...")
@@ -177,7 +215,19 @@ for frac in (0.0, 1 / 3):
         stress.append(dict(test="one chiller out" if frac else "normal", battery=b.name,
                            peak_window_mw=r["peak_window_mw"], cost_k=r["energy_cost"] / 1e3,
                            unserved_mwh=r["unserved_mwh"]))
-# (b) export allowed, annual, min-cost
+# (b) battery full at start of the heat-wave day (pre-charged the night before),
+#     may end at soc_min; vs the base rule start = end = 50%. Min peak.
+#     The pre-charge energy was bought on the previous day and is NOT in cost_k;
+#     soc_drawdown_mwh says how much of it was used.
+for gs in (1.0, max(growth)):
+    L = g.total_mw.values * gs
+    for b in bats[1:]:
+        for lab, kw in (("start=end=50%", {}), ("full at start, end free", dict(soc_start=FULL, soc_end="free"))):
+            r = m.solve_day(L, lmp, hrs, b, site, mode="peak", **kw)
+            stress.append(dict(test=f"heat wave x{gs:.1f}: {lab}", growth=gs, battery=b.name,
+                               peak_window_mw=r["peak_window_mw"], cost_k=r["energy_cost"] / 1e3,
+                               unserved_mwh=r["unserved_mwh"], soc_drawdown_mwh=r["soc_drawdown_mwh"]))
+# (c) export allowed, annual, min-cost
 site_x = copy.copy(site); site_x.allow_export = True
 for b in bats[1:]:
     d0 = annual[(annual.growth == 1.0) & (annual.battery == b.name)].iloc[0]

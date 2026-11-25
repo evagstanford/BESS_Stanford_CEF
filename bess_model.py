@@ -187,8 +187,19 @@ def load_prices(path: str, index: pd.DatetimeIndex) -> pd.DataFrame:
 # One-day LP
 # ----------------------------------------------------------------------------
 def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
-              mode="cost", eps_cap=None, dt=0.25):
-    """Solve one day. Returns dict of arrays + scalars, or None if infeasible."""
+              mode="cost", eps_cap=None, dt=0.25, soc_start=None, soc_end="same",
+              smooth_shed=True):
+    """Solve one day. Returns dict of arrays + scalars, or None if infeasible.
+
+    smooth_shed : if load must go unserved, spread it as a constant shed level
+                  instead of an arbitrary on/off pattern (2nd-stage LP, see below).
+
+    soc_start : fraction of rated MWh at the start of the day (default bat.soc_start)
+    soc_end   : "same" (default) = end at the start level, so the battery cannot
+                use energy it did not buy that day; "free" = may end anywhere in
+                [soc_min, soc_max] (e.g. pre-charged the night before a heat wave);
+                or a fraction.
+    """
     n = len(load_mw)
     load_mw = np.asarray(load_mw, float)
     lmp = np.asarray(lmp, float)
@@ -198,7 +209,13 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
     P = bat.power_mw
     E = bat.energy_mwh
     eta = np.sqrt(bat.rte) if P > 0 else 1.0
-    e0 = bat.soc_start * E
+    e0 = (bat.soc_start if soc_start is None else soc_start) * E
+    if soc_end == "same":
+        end_lo = end_hi = e0
+    elif soc_end == "free":
+        end_lo, end_hi = bat.soc_min * E, bat.soc_max * E
+    else:
+        end_lo = end_hi = soc_end * E
 
     # variable blocks: c, d, e, g, s, z
     ic, id_, ie, ig, is_ = (np.arange(n) + k * n for k in range(5))
@@ -228,7 +245,7 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
     bounds = (
         [(0, c_hi[t]) for t in range(n)]               # charge
         + [(0, P)] * n                                 # discharge
-        + [(bat.soc_min * E, bat.soc_max * E)] * (n - 1) + [(e0, e0)]  # soc, end fixed
+        + [(bat.soc_min * E, bat.soc_max * E)] * (n - 1) + [(end_lo, end_hi)]  # soc, end
         + [(g_lo, g_hi[t]) for t in range(n)]          # grid
         + [(0, None)] * n                              # unserved
         + [(0, None)]                                  # z (peak)
@@ -275,6 +292,34 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
     if res.status != 0:
         return None
     x = res.x
+
+    # ---- stage 2: spread any unserved load evenly (constant shed level k)
+    # Stage 1 fixes how MUCH load goes unserved, but every way of spreading it over
+    # the day scores the same, so the solver returns an arbitrary on/off pattern.
+    # Here we lock stage 1's results (unserved MWh within 1e-6, 4-9 PM peak within
+    # 1e-6 MW in peak mode, cost within $1) and minimise s_max = the largest
+    # unserved MW in any interval, via unserved[t] <= s_max for every 15-min interval.
+    if smooth_shed and x[is_].sum() * dt > 1e-6:
+        ismax = nv
+        A1 = sparse.hstack([Aub, sparse.csr_matrix((Aub.shape[0], 1))]) if Aub is not None else None
+        A_s = sparse.csr_matrix((np.r_[np.ones(n), -np.ones(n)],
+                                 (np.r_[np.arange(n), np.arange(n)], np.r_[is_, np.full(n, ismax)])),
+                                shape=(n, nv + 1))
+        lock, lock_b = [np.r_[cost, 0.0]], [cost @ x + 1.0]   # $ cost <= stage 1 + $1
+        u = np.zeros(nv + 1); u[is_] = dt                      # unserved MWh <= stage 1
+        lock.append(u); lock_b.append(x[is_].sum() * dt + 1e-6)
+        if mode == "peak":                                     # 4-9 PM peak <= stage 1
+            zz = np.zeros(nv + 1); zz[iz] = 1.0
+            lock.append(zz); lock_b.append(x[iz] + 1e-6)
+        A_lock = sparse.csr_matrix(np.vstack(lock))
+        A2 = sparse.vstack([M for M in (A1, A_s, A_lock) if M is not None]).tocsr()
+        b2 = np.r_[bub if bub is not None else [], np.zeros(n), lock_b]
+        Aeq2 = sparse.hstack([Aeq, sparse.csr_matrix((Aeq.shape[0], 1))]).tocsr()
+        obj2 = np.zeros(nv + 1); obj2[ismax] = 1.0
+        res2 = linprog(obj2, A_ub=A2, b_ub=b2, A_eq=Aeq2, b_eq=np.array(beq),
+                       bounds=bounds + [(0, None)], method="highs")
+        if res2.status == 0:
+            x = res2.x[:nv]
     g = x[ig]; c = x[ic]; d = x[id_]; e = x[ie]; s = x[is_]
     return dict(
         grid=g, charge=c, discharge=d, soc=e, unserved=s,
@@ -285,6 +330,7 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
         unserved_mwh=float(s.sum() * dt),
         discharged_mwh=float(d.sum() * dt),
         exported_mwh=float(-np.minimum(g, 0).sum() * dt),
+        soc_drawdown_mwh=float(e0 - e[-1]),   # stored energy used up, bought on an earlier day
     )
 
 
