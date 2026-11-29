@@ -34,12 +34,19 @@ ap.add_argument("--pf", type=float, default=1.0,
 ap.add_argument("--ra", default=None,
                 help="avoided RA $/kW-month used in the dispatch as 'Q3,other' (default Site: 38,14); "
                      "'0,0' = no RA commitment, battery used for energy + demand charge only")
+ap.add_argument("--co2", default="auto",
+                help="marginal emissions file (timestamp, co2 kg/MWh) from prep_sgip_moer.py; "
+                     "'auto' = data/moer_<year>_pge.csv if present; 'none' = no emissions")
 ap.add_argument("--out", default="results")
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
 
 df = m.load_stanford_file(a.load)
-pr = m.load_prices(a.prices, df.index)
+co2_path = {"auto": f"data/moer_{a.year}_pge.csv", "none": None}.get(a.co2, a.co2)
+if co2_path and not os.path.exists(co2_path):
+    co2_path = None
+pr = m.load_prices(a.prices, df.index, co2_path)
+print("emissions:", co2_path or "none")
 site = m.Site(power_factor=a.pf)
 if a.ra is not None:
     site.ra_q3_per_kw_month, site.ra_other_per_kw_month = (float(v) for v in a.ra.split(","))
@@ -76,8 +83,9 @@ for gscale in growth:
         summ = dict(
             growth=gscale, battery=b.name, days=len(d),
             energy_cost_M=d.energy_cost.sum() / 1e6,
-            max_peak_window_mw=d.peak_window_mw.max(),
-            mean_peak_window_mw=d.peak_window_mw.mean(),
+            # 4-9 PM draw in the COST-objective run (not a peak-reduction metric; see peakobj_*)
+            costrun_max_peak_window_mw=d.peak_window_mw.max(),
+            costrun_mean_peak_window_mw=d.peak_window_mw.mean(),
             window_mwh=d.window_mwh.sum(),
             unserved_mwh=d.unserved_mwh.sum(),
             unserved_cost_M=d.unserved_cost.sum() / 1e6,      # unserved MWh x VOLL
@@ -92,6 +100,9 @@ for gscale in growth:
             hours_load_over_limit=d.hours_over_limit_nobess.sum(),
             cycles=d.discharged_mwh.sum() / max(b.energy_mwh, 1e-9) if b.power_mw else 0,
             emissions_kt=d.emissions_t.sum() / 1000,
+            emissions_served_kt=d.emissions_served_t.sum() / 1000,     # unserved load counted at MOER
+            moer_charging=d.charge_co2_t.sum() * 1000 / max(d.charged_mwh.sum(), 1e-9) if b.power_mw else np.nan,
+            moer_discharging=d.discharge_co2_t.sum() * 1000 / max(d.discharged_mwh.sum(), 1e-9) if b.power_mw else np.nan,
         )
         if base is None:
             base = summ
@@ -101,13 +112,108 @@ for gscale in growth:
         # energy_savings_k$ alone is understated when the battery serves load that No BESS
         # shed (it has to buy that energy); total_savings_k$ = energy savings + avoided VOLL
         summ["total_savings_k$"] = (base["total_cost_M"] - summ["total_cost_M"]) * 1000
-        summ["avoided_emissions_t"] = (base["emissions_kt"] - summ["emissions_kt"]) * 1000
+        # avoided CO2 with unserved load counted at the marginal rate (like-for-like)
+        summ["avoided_emissions_t"] = (base["emissions_served_kt"] - summ["emissions_served_kt"]) * 1000
         rows.append(summ)
 annual = pd.DataFrame(rows)
+
+# ---------------------------------------------------------------- 1b. peak reduction
+# Peak reduction is reported from PEAK-objective runs (year-long, SoC carried over:
+# avoid unserved load, then minimise the sum of daily max 4-9 PM grid draws, then cost),
+# not from the cost runs above.
+print("1b. annual peak-objective runs ...")
+pk_rows, peak_daily = [], []
+for gscale in growth:
+    nb = None
+    for b in bats:
+        d, _ = m.run_period(yr, pr, b, site, mode="peak", load_scale=gscale)
+        peak_daily.append(d.assign(growth=gscale))
+        r = dict(growth=gscale, battery=b.name,
+                 peakobj_max_window_mw=d.peak_window_mw.max(),
+                 peakobj_mean_window_mw=d.peak_window_mw.mean(),
+                 peakobj_p95_window_mw=d.peak_window_mw.quantile(.95),
+                 peakobj_emissions_served_kt=d.emissions_served_t.sum() / 1000)
+        if nb is None:
+            nb = r
+        r["peakobj_max_reduction_mw"] = nb["peakobj_max_window_mw"] - r["peakobj_max_window_mw"]
+        r["peakobj_mean_reduction_mw"] = nb["peakobj_mean_window_mw"] - r["peakobj_mean_window_mw"]
+        r["peakobj_avoided_emissions_t"] = (nb["peakobj_emissions_served_kt"] - r["peakobj_emissions_served_kt"]) * 1000
+        pk_rows.append(r)
+pk = pd.DataFrame(pk_rows)
+annual = annual.merge(pk, on=["growth", "battery"])
 annual.round(3).to_csv(f"{a.out}/annual_summary.csv", index=False)
 pd.concat(daily_all).to_csv(f"{a.out}/daily_results.csv", index=False)
-print(annual[["growth", "battery", "energy_savings_k$", "demand_savings_k$", "total_savings_k$", "max_peak_window_mw",
-              "unserved_mwh", "days_with_shed"]].round(1).to_string(index=False))
+print(annual[["growth", "battery", "energy_savings_k$", "demand_savings_k$", "total_savings_k$",
+              "peakobj_max_window_mw", "peakobj_mean_window_mw", "unserved_mwh", "days_with_shed"]]
+      .round(1).to_string(index=False))
+
+# Day boundaries from the year-long runs, so single-day charts / tradeoff / stress tests
+# show each day as part of the continuous year (SoC at midnight as the year-long LP left it;
+# cost mode also keeps that month's demand cap and RA commitment).
+_bnd = {}
+for dd, md in ((pd.concat(daily_all), "cost"), (pd.concat(peak_daily), "peak")):
+    for r in dd.itertuples(index=False):
+        _bnd[(md, float(r.growth), r.battery, pd.Timestamp(r.date).normalize())] = r
+
+
+def soc_kw(mode, gs, b, day):
+    if b.power_mw == 0:
+        return {}
+    r = _bnd.get(("peak" if mode in ("peak", "eps") else "cost", float(gs), b.name, pd.Timestamp(day).normalize()))
+    if r is None:
+        return {}
+    kw = dict(soc_start=float(r.soc_start_frac), soc_end=(r.soc_end_frac - 1e-5, r.soc_end_frac + 1e-5))
+    if mode == "cost":
+        if not np.isnan(r.month_cap_mw):
+            kw["grid_cap"] = float(r.month_cap_mw)
+        kw["ra_mw"] = max(float(r.ra_commit_mw) - 1e-6, 0.0)
+    return kw
+
+
+def solve_bnd(L, lmp, hrs, b, mode, gs, day, **extra):
+    """solve_day with the year-long run's boundaries; relax them if numerically infeasible."""
+    kw = soc_kw(mode, gs, b, day)
+    for drop in ((), ("ra_mw",), ("ra_mw", "grid_cap"), ("ra_mw", "grid_cap", "soc_start", "soc_end")):
+        r = m.solve_day(L, lmp, hrs, b, site, mode=mode, **{k: v for k, v in kw.items() if k not in drop}, **extra)
+        if r is not None:
+            return r
+
+fig, axs = plt.subplots(1, len(growth), figsize=(3.2 * len(growth), 3.8), sharey=True)
+for ax, gs in zip(np.atleast_1d(axs), growth):
+    s = pk[pk.growth == gs].set_index("battery").loc[[b.name for b in bats]]
+    x = np.arange(len(bats))
+    ax.bar(x - .2, s.peakobj_max_window_mw, .38, color="#257de0", label="highest day of the year")
+    ax.bar(x + .2, s.peakobj_mean_window_mw, .38, color="#9fc6f0", label="average day")
+    ax.axhline(site.import_limit_mw, color="red", ls="--", lw=1, label=f"{site.import_limit_mw:.0f} MW import limit")
+    for xi, v in zip(x, s.peakobj_max_window_mw):
+        ax.text(xi - .2, v + .5, f"{v:.0f}", ha="center", fontsize=7)
+    ax.set_xticks(x); ax.set_xticklabels([b.name.replace(" x ", "\nx") for b in bats], fontsize=7)
+    ax.set_title(f"load x{gs:.1f}", fontsize=10)
+    ax.grid(axis="y", alpha=.3); ax.set_axisbelow(True)
+np.atleast_1d(axs)[0].set_ylabel("max grid draw 4-9 PM (MW)")
+np.atleast_1d(axs)[0].legend(fontsize=7, loc="lower left")
+fig.suptitle(f"4-9 PM peak with the battery dispatched to minimise it, {a.year}", fontsize=11)
+fig.tight_layout(); fig.savefig(f"{a.out}/peak_reduction.png", dpi=130); plt.close(fig)
+
+if co2_path:
+    fig, axs = plt.subplots(1, len(growth), figsize=(3.2 * len(growth), 3.8), sharey=True)
+    for ax, gs in zip(np.atleast_1d(axs), growth):
+        s = annual[(annual.growth == gs) & (annual.battery != "No BESS")].set_index("battery")
+        x = np.arange(len(s))
+        for off_, col, c, lab in ((-.2, "avoided_emissions_t", "#257de0", "cost-minimising dispatch"),
+                                  (.2, "peakobj_avoided_emissions_t", "#9fc6f0", "peak-minimising dispatch")):
+            ax.bar(x + off_, s[col], .38, color=c, label=lab)
+            for xi, v in zip(x, s[col]):
+                ax.text(xi + off_, v + (40 if v >= 0 else -40), f"{v:,.0f}", ha="center",
+                        va="bottom" if v >= 0 else "top", fontsize=6.5)
+        ax.axhline(0, color="k", lw=.8)
+        ax.set_xticks(x); ax.set_xticklabels([n.replace(" x ", "\nx") for n in s.index], fontsize=7)
+        ax.set_title(f"load x{gs:.1f}", fontsize=10); ax.grid(axis="y", alpha=.3); ax.set_axisbelow(True)
+    np.atleast_1d(axs)[0].set_ylabel("avoided CO2, t/yr (marginal)")
+    np.atleast_1d(axs)[0].legend(fontsize=7)
+    fig.suptitle(f"Avoided CO2 vs No BESS, SGIP marginal emissions (PG&E), {a.year}. "
+                 "Negative = battery adds emissions; unserved load counted at the marginal rate", fontsize=9)
+    fig.tight_layout(); fig.savefig(f"{a.out}/emissions.png", dpi=130); plt.close(fig)
 
 # ---------------------------------------------------------------- 2. day charts
 FULL = bats[1].soc_max   # 'full battery' = max allowed SOC (95%)
@@ -142,8 +248,12 @@ def dispatch_chart(day, mode, gscale, fname, title, soc_start=None, soc_end="sam
     dt = t[1] - t[0]
     win_lo = t[0].normalize() + pd.Timedelta(hours=site.peak_start_hr)
     win_hi = t[0].normalize() + pd.Timedelta(hours=site.peak_end_hr)
-    res = [m.solve_day(g.total_mw.values * gscale, pr.loc[t, "lmp"].values, t.hour, b, site, mode=mode,
-                       soc_start=soc_start, soc_end=soc_end) for b in bats]
+    L_, p_ = g.total_mw.values * gscale, pr.loc[t, "lmp"].values
+    if soc_start is None:   # default: this day as part of the year-long run
+        res = [solve_bnd(L_, p_, t.hour, b, mode, gscale, day, smooth_dispatch=True) for b in bats]
+    else:
+        res = [m.solve_day(L_, p_, t.hour, b, site, mode=mode, soc_start=soc_start, soc_end=soc_end,
+                           smooth_dispatch=True) for b in bats]
     for ax, b, r in zip(axes, bats, res):
         L = g.total_mw.values * gscale
         ax.axvspan(win_lo, win_hi, color="#FFE8B0", alpha=.6, lw=0, zorder=0)
@@ -212,7 +322,8 @@ print("3. tradeoff curves ...")
 curves = []
 for gs in (1.0, max(growth)):
     for b in bats[1:]:
-        c = m.tradeoff_curve(day_slice(hw_day), pr, b, site, load_scale=gs)
+        kw = {k: v for k, v in soc_kw("peak", gs, b, hw_day).items() if k in ("soc_start", "soc_end")}
+        c = m.tradeoff_curve(day_slice(hw_day), pr, b, site, load_scale=gs, **kw)
         c["growth"] = gs
         curves.append(c)
 curves = pd.concat(curves)
@@ -263,19 +374,21 @@ for frac in (0.0, 1 / 3):
     cef[mid] -= moved / mid.sum(); cef[eve] += moved / eve.sum()
     L = g.campus_mw.values + cef
     for b in bats:
-        r = m.solve_day(L, lmp, hrs, b, site, mode="peak")
+        r = solve_bnd(L, lmp, hrs, b, "peak", 1.0, hw_day)
         stress.append(dict(test="one chiller out" if frac else "normal", battery=b.name,
                            peak_window_mw=r["peak_window_mw"], cost_k=r["energy_cost"] / 1e3, total_cost_k=r["total_cost"] / 1e3,
                            unserved_mwh=r["unserved_mwh"]))
 # (b) battery full at start of the heat-wave day (pre-charged the night before),
-#     may end at soc_min; vs the base rule start = end = 50%. Min peak.
+#     may end at soc_min; vs the SoC the year-long run actually carries in/out. Min peak.
 #     The pre-charge energy was bought on the previous day and is NOT in cost_k;
 #     soc_drawdown_mwh says how much of it was used.
 for gs in (1.0, max(growth)):
     L = g.total_mw.values * gs
     for b in bats[1:]:
-        for lab, kw in (("start=end=50%", {}), ("full at start, end free", dict(soc_start=FULL, soc_end="free"))):
-            r = m.solve_day(L, lmp, hrs, b, site, mode="peak", **kw)
+        for lab, kw in (("SoC carried over (year-long run)", None),
+                        ("full at start, end free", dict(soc_start=FULL, soc_end="free"))):
+            r = (solve_bnd(L, lmp, hrs, b, "peak", gs, hw_day) if kw is None
+                 else m.solve_day(L, lmp, hrs, b, site, mode="peak", **kw))
             stress.append(dict(test=f"heat wave x{gs:.1f}: {lab}", growth=gs, battery=b.name,
                                peak_window_mw=r["peak_window_mw"], cost_k=r["energy_cost"] / 1e3, total_cost_k=r["total_cost"] / 1e3,
                                unserved_mwh=r["unserved_mwh"], soc_drawdown_mwh=r["soc_drawdown_mwh"]))

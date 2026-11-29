@@ -184,8 +184,10 @@ def load_stanford_file(path: str) -> pd.DataFrame:
     return out
 
 
-def load_prices(path: str, index: pd.DatetimeIndex) -> pd.DataFrame:
-    """Read an LMP csv (timestamp, lmp[, co2]) and align it to the load index."""
+def load_prices(path: str, index: pd.DatetimeIndex, co2_path: str = None) -> pd.DataFrame:
+    """Read an LMP csv (timestamp, lmp[, co2]) and align it to the load index.
+    co2_path: optional separate emissions file (timestamp, co2 in kg/MWh), e.g. the 15-min
+    SGIP marginal emissions rate from prep_sgip_moer.py; overrides any co2 column."""
     p = pd.read_csv(path)
     ts = [c for c in p.columns if c.lower() not in ("lmp", "co2")][0]
     p[ts] = pd.to_datetime(p[ts])
@@ -195,6 +197,12 @@ def load_prices(path: str, index: pd.DatetimeIndex) -> pd.DataFrame:
     # (e.g. missing days) stay NaN so run_period skips those days instead of
     # filling them with a flat stale price.
     p = p.reindex(p.index.union(index)).ffill(limit=8).reindex(index)
+    if co2_path:
+        c = pd.read_csv(co2_path)
+        c["timestamp"] = pd.to_datetime(c["timestamp"])
+        c = c.set_index("timestamp").sort_index()
+        c = c[~c.index.duplicated()]["co2"]
+        p["co2"] = c.reindex(c.index.union(index)).ffill(limit=4).reindex(index)
     if "co2" not in p:
         p["co2"] = np.nan
     return p[["lmp", "co2"]]
@@ -215,17 +223,22 @@ def ra_commit_mw(bat: "Battery", site: Site) -> float:
 # ----------------------------------------------------------------------------
 def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
               mode="cost", eps_cap=None, dt=0.25, soc_start=None, soc_end="same",
-              smooth_shed=True, grid_cap=None, ra_mw=0.0):
+              smooth_shed=True, grid_cap=None, ra_mw=0.0, smooth_dispatch=False):
     """Solve one day. Returns dict of arrays + scalars, or None if infeasible.
 
     smooth_shed : if load must go unserved, spread it as a constant shed level
                   instead of an arbitrary on/off pattern (2nd-stage LP, see below).
 
+    smooth_dispatch : charts only. Among schedules with the same cost (within $1), unserved
+                load and 4-9 PM peak, return the one with the smallest total change in
+                battery power from one interval to the next. Hourly prices are flat across
+                four 15-min intervals, so otherwise the solver may bunch an hour's
+                discharge into one interval (a visual spike). Doesn't change any result.
     ra_mw     : minimum discharge (MW) in every 4-9 PM interval (RA commitment)
     grid_cap  : cap on grid import in every interval (MW); set by run_period from the
                 month's demand-charge optimum. None = only the 54 MVA import limit.
     soc_start : fraction of rated MWh at the start of the day (default bat.soc_start)
-    soc_end   : "same" (default) = end at the start level, so the battery cannot
+    soc_end   : (lo, hi) fraction range; or "same" = end at the start level, so the battery cannot
                 use energy it did not buy that day; "free" = may end anywhere in
                 [soc_min, soc_max] (e.g. pre-charged the night before a heat wave);
                 or a fraction.
@@ -244,6 +257,8 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
         end_lo = end_hi = e0
     elif soc_end == "free":
         end_lo, end_hi = bat.soc_min * E, bat.soc_max * E
+    elif isinstance(soc_end, tuple):          # (lo, hi) fractions
+        end_lo, end_hi = soc_end[0] * E, soc_end[1] * E
     else:
         end_lo = end_hi = soc_end * E
 
@@ -323,6 +338,20 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
         return None
     x = res.x
 
+    # ---- peak mode, stage 1b: lock the minimum unserved energy and 4-9 PM peak, then
+    # minimise cost. (A 1e-6 cost weight in stage 1 is below solver tolerance, so the
+    # schedule outside the window could come back arbitrary, e.g. a stray discharge.)
+    if mode == "peak":
+        u = np.zeros(nv); u[is_] = dt
+        zz = np.zeros(nv); zz[iz] = 1.0
+        A_l = sparse.csr_matrix(np.vstack([u, zz]))
+        A_pk = sparse.vstack([M for M in (Aub, A_l) if M is not None]).tocsr()
+        b_pk = np.r_[bub if bub is not None else [], x[is_].sum() * dt + 1e-6, x[iz] + 1e-6]
+        res_c = linprog(cost, A_ub=A_pk, b_ub=b_pk, A_eq=Aeq, b_eq=np.array(beq),
+                        bounds=bounds, method="highs")
+        if res_c.status == 0:
+            x = res_c.x
+
     # ---- stage 2: spread any unserved load evenly (constant shed level k)
     # Stage 1 fixes how MUCH load goes unserved, but every way of spreading it over
     # the day scores the same, so the solver returns an arbitrary on/off pattern.
@@ -350,6 +379,35 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
                        bounds=bounds + [(0, None)], method="highs")
         if res2.status == 0:
             x = res2.x[:nv]
+
+    # ---- stage 3 (charts only): smoothest battery profile at the same cost / peak / unserved
+    if smooth_dispatch and P > 0:
+        m_ = n - 1
+        ir = nv + np.arange(m_)                     # ramp variables r[t] >= |b[t+1] - b[t]|
+        rr, cc, vv = [], [], []
+        for t in range(m_):                         # b = d - c
+            for sign, row in ((1, 2 * t), (-1, 2 * t + 1)):
+                rr += [row] * 5
+                cc += [id_[t + 1], ic[t + 1], id_[t], ic[t], ir[t]]
+                vv += [sign, -sign, -sign, sign, -1]
+        A_r = sparse.csr_matrix((vv, (rr, cc)), shape=(2 * m_, nv + m_))
+        lock, lock_b = [np.r_[cost, np.zeros(m_)]], [cost @ x + 1.0]
+        if mode == "peak":
+            zz = np.zeros(nv + m_); zz[iz] = 1.0
+            lock.append(zz); lock_b.append(x[iz] + 1e-6)
+        A_lock = sparse.csr_matrix(np.vstack(lock))
+        A1 = sparse.hstack([Aub, sparse.csr_matrix((Aub.shape[0], m_))]) if Aub is not None else None
+        A3 = sparse.vstack([M for M in (A1, A_r, A_lock) if M is not None]).tocsr()
+        b3 = np.r_[bub if bub is not None else [], np.zeros(2 * m_), lock_b]
+        Aeq3 = sparse.hstack([Aeq, sparse.csr_matrix((Aeq.shape[0], m_))]).tocsr()
+        b3s = list(bounds)
+        for t in range(n):                          # keep stage-2 unserved pattern
+            b3s[is_[t]] = (0, x[is_[t]] + 1e-6)
+        obj3 = np.r_[np.zeros(nv), np.ones(m_)]
+        res3 = linprog(obj3, A_ub=A3, b_ub=b3, A_eq=Aeq3, b_eq=np.array(beq),
+                       bounds=b3s + [(0, None)] * m_, method="highs")
+        if res3.status == 0:
+            x = res3.x[:nv]
     g = x[ig]; c = x[ic]; d = x[id_]; e = x[ie]; s = x[is_]
     return dict(
         grid=g, charge=c, discharge=d, soc=e, unserved=s,
@@ -393,29 +451,40 @@ def run_period(df: pd.DataFrame, prices: pd.DataFrame, bat: Battery, site: Site,
             continue
         days.append((day, g, L, pr))
 
-    # B-20 max-demand charge + RA commitment: one month LP picks the cap M and the
-    # RA MW K together (solve_month); each day is then re-solved with M and K fixed.
-    plan = {}
-    if mode == "cost" and bat.power_mw > 0:
-        months = {}
-        for d in days:
-            months.setdefault((d[0].year, d[0].month), []).append(d)
-        for k, md in months.items():
-            plan[k] = solve_month(md, bat, site, site.ra_rate(k[1]))
-
-    for day, g, L, pr in days:
-        cap, K = plan.get((day.year, day.month), (None, 0.0))
-        r = solve_day(L, pr, g.index.hour, bat, site, mode=mode, grid_cap=cap, ra_mw=K)
+    # Year-long LP (solve_year): SoC carried over day to day; in cost mode it also picks
+    # each month's demand cap M and RA commitment K. Each day is then re-solved with its
+    # start/end SoC (and M, K) fixed from that solution, which reproduces the year-long
+    # dispatch day by day.
+    plan = solve_year(days, bat, site, mode) if (bat.power_mw > 0 and mode in ("cost", "peak")) else None
+    tol = 1e-5
+    for i, (day, g, L, pr) in enumerate(days):
+        kw, cap, K = {}, None, 0.0
+        if plan is not None:
+            s0, s1 = float(plan["soc0"][i]), float(plan["soc1"][i])
+            kw = dict(soc_start=s0, soc_end=(s1 - tol, s1 + tol))
+            if "cap" in plan:
+                cap, K = float(plan["cap"][i]) + 1e-6, max(float(plan["K"][i]) - 1e-6, 0.0)
+        r = solve_day(L, pr, g.index.hour, bat, site, mode=mode, grid_cap=cap, ra_mw=K, **kw)
         if r is None:   # numerical edge case: relax the RA commitment, then the cap
-            r = solve_day(L, pr, g.index.hour, bat, site, mode=mode, grid_cap=cap)
+            r = solve_day(L, pr, g.index.hour, bat, site, mode=mode, grid_cap=cap, **kw)
         if r is None:
-            r = solve_day(L, pr, g.index.hour, bat, site, mode=mode)
+            r = solve_day(L, pr, g.index.hour, bat, site, mode=mode, **kw)
         if r is None:
             continue
         r["month_cap_mw"] = np.nan if cap is None else cap
         r["ra_commit_mw"] = K
-        co2 = prices.loc[g.index, "co2"].values
-        emis = float(np.nansum(co2 * r["grid"] * 0.25)) / 1000 if not np.isnan(co2).all() else np.nan
+        r["soc_start_frac"] = kw.get("soc_start", bat.soc_start)
+        r["soc_end_frac"] = kw["soc_end"][0] + tol if kw else bat.soc_start
+        co2 = prices.loc[g.index, "co2"].values          # kg/MWh (marginal, SGIP)
+        has = not np.isnan(co2).all()
+        dt_ = 0.25
+        # emissions_t: grid import x MOER. emissions_served_t also counts unserved load at
+        # the marginal rate, so shedding load never looks like an emissions reduction.
+        emis = float(np.nansum(co2 * r["grid"] * dt_)) / 1000 if has else np.nan
+        r["emissions_served_t"] = float(np.nansum(co2 * (r["grid"] + r["unserved"]) * dt_)) / 1000 if has else np.nan
+        r["charge_co2_t"] = float(np.nansum(co2 * r["charge"] * dt_)) / 1000 if has else np.nan
+        r["discharge_co2_t"] = float(np.nansum(co2 * r["discharge"] * dt_)) / 1000 if has else np.nan
+        r["charged_mwh"] = float(r["charge"].sum() * dt_)
         out.append(dict(
             date=day, battery=bat.name, load_peak_mw=L.max(),
             hours_over_limit_nobess=float((L > site.import_limit_mw).sum() * 0.25),
@@ -432,88 +501,131 @@ def run_period(df: pd.DataFrame, prices: pd.DataFrame, bat: Battery, site: Site,
     return daily, ser
 
 
-def solve_month(month_days, bat: Battery, site: Site, ra_rate_per_kw_month: float, dt=0.25):
-    """One LP for a whole billing month. Days keep their own SoC rule (start = end), but
-    share two variables:
-      M : monthly max grid import (MW)  -> B-20 max-demand charge, $/kW-month x M
-      K : RA commitment (MW): discharge >= K in every 4-9 PM interval of every day,
-          0 <= K <= ra_commit_mw(bat) (what the battery can hold for the 5-h window)
-    min  sum(LMP * g * dt) + VOLL_lp * unserved + D * M - RA_rate * K
-    Unserved load is priced prohibitively (1e6 $/MWh) here so the solver never sheds
-    load to cut M or to meet K. Returns (M, K)."""
+def solve_year(days, bat: Battery, site: Site, mode="cost", dt=0.25):
+    """One LP over all days of the run with state of charge carried continuously from
+    interval to interval and day to day. Cyclic: the SoC after the last interval equals
+    the SoC before the first, so the battery can't use energy it never bought. Skipped
+    days (outages, data gaps) are treated as idle (SoC unchanged across them).
+
+    mode "cost": per month m, two shared variables
+        M_m : max grid import in the month   -> B-20 max-demand charge D x M_m
+        K_m : RA commitment: discharge >= K_m in every 4-9 PM interval of the month,
+              0 <= K_m <= ra_commit_mw(bat), credited at the month's RA price R_m
+        min  sum(LMP g dt) + 1e6 x unserved + sum_m (D M_m - R_m K_m)
+      Unserved load is priced prohibitively so load is never shed to cut M or meet K.
+    mode "peak": per day d, z_d >= grid in every 4-9 PM interval
+        stage A: min 1e3 x unserved MWh + sum_d z_d
+        stage B: lock unserved and sum_d z_d, min cost (energy + VOLL x unserved)
+
+    Returns dict(soc0, soc1: start/end SoC fraction per day, cap, K: per day (cost mode)).
+    """
     P, E = bat.power_mw, bat.energy_mwh
     eta = np.sqrt(bat.rte)
-    e0 = bat.soc_start * E
-    Kmax = ra_commit_mw(bat, site) if site.ra_commit else 0.0
-    D = site.demand_charge_per_kw_month * 1000
-    R = ra_rate_per_kw_month * 1000
-    N = sum(len(L) for _, _, L, _ in month_days)
-    nv = 5 * N + 2
-    iM, iK = 5 * N, 5 * N + 1
-    obj = np.zeros(nv); lo = np.zeros(nv); hi = np.full(nv, np.inf)
-    eq_r, eq_c, eq_v, beq = [], [], [], []
-    ub_r, ub_c, ub_v, bub = [], [], [], []
-    re = ru = 0
-    o = 0
-    for _, g, L, pr in month_days:
-        n = len(L); hrs = np.asarray(g.index.hour)
-        win = (hrs >= site.peak_start_hr) & (hrs < site.peak_end_hr)
-        ic, id_, ie, ig, is_ = (o + np.arange(n) + k * N for k in range(5))
-        obj[ig] = pr * dt; obj[is_] = 1e6 * dt; obj[id_] = site.degradation * dt
-        hi[ic] = np.where(win & site.no_charge_in_window, 0.0, P)
-        hi[id_] = P
-        lo[ie] = bat.soc_min * E; hi[ie] = bat.soc_max * E
-        lo[ie[-1]] = hi[ie[-1]] = e0
-        lo[ig] = -P if site.allow_export else 0.0; hi[ig] = site.import_limit_mw
-        t = np.arange(n)
-        # balance: g - c + d + s = L
-        rr = re + t
-        eq_r += [rr] * 4; eq_c += [ig, ic, id_, is_]; eq_v += [np.ones(n), -np.ones(n), np.ones(n), np.ones(n)]
-        beq.append(np.asarray(L, float)); re += n
-        # soc: e[t] - e[t-1] - eta dt c + dt/eta d = 0
-        rr = re + t
-        eq_r += [rr, rr, rr, rr[1:]]; eq_c += [ie, ic, id_, ie[:-1]]
-        eq_v += [np.ones(n), np.full(n, -eta * dt), np.full(n, dt / eta), -np.ones(n - 1)]
-        b = np.zeros(n); b[0] = e0; beq.append(b); re += n
-        # g - M <= 0
-        rr = ru + t
-        ub_r += [rr, rr]; ub_c += [ig, np.full(n, iM)]; ub_v += [np.ones(n), -np.ones(n)]
-        bub.append(np.zeros(n)); ru += n
-        # K - d <= 0 in window
-        w = np.where(win)[0]; rr = ru + np.arange(len(w))
-        ub_r += [rr, rr]; ub_c += [np.full(len(w), iK), id_[w]]; ub_v += [np.ones(len(w)), -np.ones(len(w))]
-        bub.append(np.zeros(len(w))); ru += len(w)
-        # cycles: sum d dt <= cycles * E
-        if site.max_cycles_per_day is not None:
-            ub_r.append(np.full(n, ru)); ub_c.append(id_); ub_v.append(np.full(n, dt))
-            bub.append(np.array([site.max_cycles_per_day * E])); ru += 1
-        o += n
-    obj[iM] = D; obj[iK] = -R
-    hi[iM] = site.import_limit_mw; hi[iK] = Kmax
+    n_d = np.array([len(L) for _, _, L, _ in days])
+    N = int(n_d.sum())
+    off = np.r_[0, np.cumsum(n_d)]
+    L = np.concatenate([np.asarray(x[2], float) for x in days])
+    lmp = np.concatenate([np.asarray(x[3], float) for x in days])
+    hrs = np.concatenate([np.asarray(x[1].index.hour) for x in days])
+    win = (hrs >= site.peak_start_hr) & (hrs < site.peak_end_hr)
+    day_of = np.repeat(np.arange(len(days)), n_d)
+    mkeys = sorted({(d.year, d.month) for d, *_ in days})
+    mpos = {k: i for i, k in enumerate(mkeys)}
+    mon_of_day = np.array([mpos[(d.year, d.month)] for d, *_ in days])
+    mon_of = mon_of_day[day_of]
+    nM = len(mkeys) if mode == "cost" else 0
+    nZ = len(days) if mode == "peak" else 0
+    nv = 5 * N + 2 * nM + nZ
+    ic, id_, ie, ig, is_ = (np.arange(N) + k * N for k in range(5))
+    iM = 5 * N + np.arange(nM); iK = 5 * N + nM + np.arange(nM); iZ = 5 * N + 2 * nM + np.arange(nZ)
+    t = np.arange(N)
+
+    lo = np.zeros(nv); hi = np.full(nv, np.inf)
+    hi[ic] = np.where(win & site.no_charge_in_window, 0.0, P)
+    hi[id_] = P
+    lo[ie] = bat.soc_min * E; hi[ie] = bat.soc_max * E
+    lo[ig] = -P if site.allow_export else 0.0; hi[ig] = site.import_limit_mw
+    if nM:
+        hi[iM] = site.import_limit_mw
+        kmax = ra_commit_mw(bat, site) if site.ra_commit else 0.0
+        hi[iK] = [kmax if site.ra_rate(m_) > 0 else 0.0 for (_, m_) in mkeys]
+
+    # equalities: balance g - c + d + s = L ; soc e[t] - e[t-1] - eta dt c + dt/eta d = 0 (cyclic)
+    prev = np.r_[N - 1, t[:-1]]
+    er = np.concatenate([t, t, t, t, N + t, N + t, N + t, N + t])
+    ec = np.concatenate([ig, ic, id_, is_, ie, ie[prev], ic, id_])
+    ev = np.concatenate([np.ones(N), -np.ones(N), np.ones(N), np.ones(N),
+                         np.ones(N), -np.ones(N), np.full(N, -eta * dt), np.full(N, dt / eta)])
+    Aeq = sparse.csr_matrix((ev, (er, ec)), shape=(2 * N, nv))
+    beq = np.r_[L, np.zeros(N)]
+
+    # inequalities
+    ur, uc, uv, ub = [], [], [], []
+    k = 0
+    def add(rows, cols, vals):
+        ur.append(rows); uc.append(cols); uv.append(vals)
+    if site.max_cycles_per_day is not None and P > 0:          # per-day cycle cap
+        add(k + day_of, id_, np.full(N, dt)); ub.append(np.full(len(days), site.max_cycles_per_day * E)); k += len(days)
+    w = np.where(win)[0]
+    if nM:
+        add(k + t, ig, np.ones(N)); add(k + t, iM[mon_of], -np.ones(N)); ub.append(np.zeros(N)); k += N
+        rr = k + np.arange(len(w))
+        add(rr, iK[mon_of[w]], np.ones(len(w))); add(rr, id_[w], -np.ones(len(w))); ub.append(np.zeros(len(w))); k += len(w)
+    if nZ:
+        rr = k + np.arange(len(w))
+        add(rr, ig[w], np.ones(len(w))); add(rr, iZ[day_of[w]], -np.ones(len(w))); ub.append(np.zeros(len(w))); k += len(w)
     cat = np.concatenate
-    Aeq = sparse.csr_matrix((cat(eq_v), (cat(eq_r), cat(eq_c))), shape=(re, nv))
-    Aub = sparse.csr_matrix((cat(ub_v), (cat(ub_r), cat(ub_c))), shape=(ru, nv))
-    res = linprog(obj, A_ub=Aub, b_ub=cat(bub), A_eq=Aeq, b_eq=cat(beq),
-                  bounds=list(zip(lo, hi)), method="highs")
-    if res.status != 0:
-        return None, 0.0
-    return float(res.x[iM]), float(res.x[iK])
+    Aub = sparse.csr_matrix((cat(uv), (cat(ur), cat(uc))), shape=(k, nv))
+    bub = cat(ub)
+    bounds = list(zip(lo, hi))
+
+    cost = np.zeros(nv); cost[ig] = lmp * dt; cost[id_] = site.degradation * dt
+    if mode == "cost":
+        obj = cost.copy(); obj[is_] = 1e6 * dt
+        obj[iM] = site.demand_charge_per_kw_month * 1000
+        obj[iK] = [-site.ra_rate(m_) * 1000 for (_, m_) in mkeys]
+        res = linprog(obj, A_ub=Aub, b_ub=bub, A_eq=Aeq, b_eq=beq, bounds=bounds, method="highs")
+        if res.status != 0:
+            return None
+        x = res.x
+    else:
+        objA = np.zeros(nv); objA[is_] = 1e3 * dt; objA[iZ] = 1.0
+        res = linprog(objA, A_ub=Aub, b_ub=bub, A_eq=Aeq, b_eq=beq, bounds=bounds, method="highs")
+        if res.status != 0:
+            return None
+        xa = res.x
+        u = np.zeros(nv); u[is_] = dt
+        zz = np.zeros(nv); zz[iZ] = 1.0
+        A2 = sparse.vstack([Aub, sparse.csr_matrix(np.vstack([u, zz]))]).tocsr()
+        b2 = np.r_[bub, xa[is_].sum() * dt + 1e-4, xa[iZ].sum() * (1 + 1e-7) + 1e-4]
+        objB = cost.copy(); objB[is_] = site.voll * dt
+        res = linprog(objB, A_ub=A2, b_ub=b2, A_eq=Aeq, b_eq=beq, bounds=bounds, method="highs")
+        x = res.x if res.status == 0 else xa
+
+    e = x[ie]
+    e_start = e[(off[:-1] - 1) % N]        # SoC before each day's first interval
+    e_end = e[off[1:] - 1]
+    out = dict(soc0=e_start / E, soc1=e_end / E)
+    if nM:
+        out["cap"] = x[iM][mon_of_day]
+        out["K"] = x[iK][mon_of_day]
+    return out
 
 
 def tradeoff_curve(day_df, prices, bat: Battery, site: Site, n_points=12,
-                   load_col="total_mw", load_scale=1.0):
+                   load_col="total_mw", load_scale=1.0, **soc_kw):
     """Epsilon-constraint sweep for one day: cap 4-9 PM draw, minimize cost."""
     L = day_df[load_col].values * load_scale
     pr = prices.loc[day_df.index, "lmp"].values
     hrs = day_df.index.hour
-    lo = solve_day(L, pr, hrs, bat, site, mode="peak")
-    hi = solve_day(L, pr, hrs, bat, site, mode="cost")
+    lo = solve_day(L, pr, hrs, bat, site, mode="peak", **soc_kw)
+    hi = solve_day(L, pr, hrs, bat, site, mode="cost", **soc_kw)
     if lo is None or hi is None:
         return pd.DataFrame()
     caps = np.linspace(lo["peak_window_mw"], hi["peak_window_mw"], n_points)
     rows = []
     for cap in caps:
-        r = solve_day(L, pr, hrs, bat, site, mode="eps", eps_cap=cap + 1e-6)
+        r = solve_day(L, pr, hrs, bat, site, mode="eps", eps_cap=cap + 1e-6, **soc_kw)
         if r is None or r["unserved_mwh"] > lo["unserved_mwh"] + 1e-3:
             continue  # only keep caps reachable without extra load shedding
         rows.append(dict(battery=bat.name, cap_mw=cap,

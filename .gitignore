@@ -10,3 +10,6 @@ __pycache__/
 data/oasis_dlap_*/
 
 .DS_Store
+
+# SGIP marginal emissions (WattTime data; download per README > Emissions)
+data/moer_*.csv
