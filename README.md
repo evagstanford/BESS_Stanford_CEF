@@ -14,6 +14,18 @@ python run_scenarios.py --load data/stanford_load.xlsx --prices data/lmp_2022.cs
        --year 2022 --heatwave 2022-09-06 --typical auto --growth 1.0,1.1,1.2,1.3 --out results
 ```
 
+Commands behind the committed results (load file = `"261111 Electric Load Data Request.xlsx"`, not in git):
+
+| Folder | `--prices` | `--year` | `--heatwave` (stress day) | other |
+|---|---|---|---|---|
+| `results_2022/` | `data/lmp_2022_dlap.csv` | 2022 | 2022-09-06 | |
+| `results_2023/` | `data/lmp_2023_dlap.csv` | 2023 | 2023-08-15 | |
+| `results_2024/` | `data/lmp_2024_dlap.csv` | 2024 | 2024-09-30 | |
+| `results_2025/` (base case) | `data/lmp_2025_dlap.csv` | 2025 | 2025-09-23 | |
+| `results_2025_noRA/` | `data/lmp_2025_dlap.csv` | 2025 | 2025-09-23 | `--ra 0,0` (no RA commitment) |
+
+NPV charts/tables can be rebuilt from existing results without re-running the LP: `python npv_report.py results_2025`.
+
 To test without real data: `python make_placeholder_data.py data/placeholder_load.csv data/placeholder_prices.csv`
 (synthetic numbers, only shaped to match peak ≈ 52 MW and a Sept 6 2022 heat wave).
 
@@ -39,7 +51,8 @@ An optional `co2` column (kg/MWh) enables the emissions output.
 
 ## What the model does
 
-Every day, for each battery, choose charge/discharge every 15 min:
+For each battery, choose charge/discharge every 15 min (each day keeps its own SoC rule; in annual
+cost runs the days of a month are linked through the demand charge and the RA commitment, see below):
 
 | | |
 |---|---|
@@ -47,7 +60,15 @@ Every day, for each battery, choose charge/discharge every 15 min:
 | Import limit | grid ≤ 54 MVA × power factor (default pf = 1.0 → 54 MW, as in the DER-VET doc; `--pf`) |
 | Battery | 0 ≤ charge, discharge ≤ P; 5–95 % SoC; 85 % round-trip; start = end = 50 % SoC; ≤ 1 cycle/day; no degradation cost |
 | Grid-relief rule | no charging 4–9 PM (switch: `Site.no_charge_in_window`) |
-| Unserved energy | allowed but priced at VOLL $10,000/MWh, so it shows up as load shed instead of "infeasible" |
+| Unserved energy | allowed but priced at VOLL $15,000/MWh, so it shows up as load shed instead of "infeasible" |
+
+**B-20 delivery demand charge (Direct Access, transmission voltage):** $17.19/kW-month on the maximum
+15-min import in each month, summer and winter ($11.03 transmission + $0.03 reliability services + $6.13 distribution;
+peak and part-peak delivery demand charges are $0; PG&E Sheets 61081/61082-E, eff. 2026-03-01). In annual cost runs,
+each month is solved as one LP: the days share the monthly import cap M (demand charge) and the RA commitment K
+(discharge ≥ K in every 4–9 PM interval of every day), and the LP minimizes energy cost + $17.19/kW × M − RA price × K.
+Shedding load is never used to lower M or meet K. In Jul–Sep, RA can be worth charging harder midday for, which can
+raise the monthly peak (negative demand-charge savings).
 
 Objectives: `cost` (min LMP × import), `peak` (min max 4–9 PM draw, without shedding more load),
 `eps` (cap 4–9 PM draw at X, min cost → the cost-vs-peak tradeoff curve on your Model slide).
@@ -91,25 +112,70 @@ The model does not value that yet.
 
 | File | Slide it answers |
 |---|---|
-| `annual_summary.csv` | annual energy savings, max/mean 4–9 PM draw, unserved MWh, days with shed, cycles, avoided emissions per battery × growth |
+| `annual_summary.csv` | per battery × growth: energy, demand-charge and total savings (total = energy + demand charge + unserved at VOLL), monthly peak demand, RA MW committed, 4–9 PM draw, unserved MWh, days with shed, cycles |
 | `daily_results.csv` | every day, every scenario |
 | `dispatch_{heatwave,typical}_{cost,peak}_g*.png` | hourly dispatch charts |
 | `tradeoff_heatwave.png/.csv` | cost vs 4–9 PM peak MW for each battery size |
-| `stress_tests.csv` | one-chiller-out (proxy), export allowed vs not |
-| `npv.png/.csv` | 15-yr NPV with 0 % and 30 % ITC, with capex / RA / reliability / O&M split out |
+| `stress_tests.csv` | one-chiller-out (proxy), battery full at start of the heat-wave day, export allowed vs not (export is not allowed in the base case). `total_cost_k` includes unserved load at VOLL |
+| `npv.png/.csv` | 15-yr NPV stacked by benefit stream (energy, B-20 demand charge, avoided RA, avoided unserved load, O&M, capex), 0 % and 30 % ITC |
+| `npv_ra_sensitivity.csv` | NPV at load ×1.0 for RA = $0 / $5 / $14 / $38–14 seasonal / $25. All columns use the dispatch tuned for $38/$14; for a true no-RA case use `results_2025_noRA/` |
 
-## Assumptions to replace (all in `bess_model.py`)
+Dispatch and tradeoff charts label any case whose energy cost is lower only because load is shed, and show its total with
+unserved load at VOLL.
 
-| Parameter | Default | Note |
-|---|---|---|
-| Capex | $217/kWh + $335/kW | NREL 2025 update scaled to a 2027 start (DER-VET doc); utility-scale, campus install may cost more |
-| Fixed O&M | $48/kW-yr | NREL: 4 % of 4-h system capex; also covers degradation at ~1 cycle/day |
-| Round-trip efficiency | 85 % | NREL 4-h Li-ion; sensitivity 80 % / 90 % |
-| Cycling | ≤ 1 cycle/day, no degradation cost, no savings fade | matches DER-VET Run 1 |
-| RA value | $10/kW-month, 4h+ gets full credit | not in the DER-VET doc (retail case); ask Jan Pepper / check CPUC RA market reports |
-| VOLL | $10,000/MWh | drives NPV under high growth. Report NPV with reliability value separated out (`reliability_value` column) |
-| ITC | 0 % and 30 % | tax-exempt entities use elective (direct) pay; confirm current storage-credit rules |
-| Discount / inflation / horizon | 5 % nominal / 2.5 % / 15 yr | benefits and O&M escalate with inflation; 15 yr = NREL lifetime, no replacement |
+## Inputs, values and sources
+
+Every number the model uses, where it lives, and where it came from. "Team doc" = the group's DER-VET Run 1
+parameter document (internal). "User" = a value chosen or supplied by the project team in this work.
+
+### Data inputs
+
+| Input | Value / coverage | Where | Source |
+|---|---|---|---|
+| Campus + CEF load | 15-min average kW (labelled kWh), 2022–2026; CEF and campus columns summed | `261111 Electric Load Data Request.xlsx` (gitignored) | Stanford Energy Operations data request (internal, not for redistribution) |
+| Wholesale energy price | CAISO day-ahead hourly LMP, `DLAP_PGAE-APND`, total LMP, GMT → Pacific | `data/lmp_20{22..26}_dlap.csv` | Sep 2023 – 2026: [CAISO OASIS](https://oasis.caiso.com) (`prep_caiso_lmp.py --urls`); 2022 – Aug 2023: [GridStatus](https://www.gridstatus.io) exports in `data/gridstatus/` |
+| Known outage days (excluded) | 2022-06-21 to 23, 2023-03-21, 2026-02-17 | `KNOWN_OUTAGES` | Stanford Energy Operations |
+| Power factor | 0.97 ± 0.02 measured; model default 1.0 | `Site.power_factor`, `--pf` | Energy Operations (measured); team doc (default) |
+| Stress (heat-wave) days | 2022-09-06, 2023-08-15, 2024-09-30, 2025-09-23 | `--heatwave` | User |
+| Typical day | summer weekday with median peak | `--typical auto` | Model rule |
+| Load growth | ×1.0, 1.1, 1.2, 1.3 on measured load | `--growth` | User (StanfordNext / new compute) |
+| Battery sizes | 10 MW × 4 h, 20 MW × 4 h, 20 MW × 8 h, 50 MW × 4 h | `DEFAULT_BATTERIES` | User |
+
+### Site and tariff
+
+| Parameter | Value | Where | Source |
+|---|---|---|---|
+| Customer setup | Direct Access for energy (priced at DLAP LMP); PG&E Schedule B-20 Transmission for delivery | | User; [SESI electric distribution](https://sesi.stanford.edu/energy-systems/electric-distribution), [CPUC Direct Access costs](https://www.cpuc.ca.gov/consumer-support/consumer-programs-and-services/electrical-energy-and-energy-efficiency/community-choice-aggregation-and-direct-access-/direct-access/learn-more-about-costs-and-rates) |
+| Import limit | 54 MVA × pf → 54 MW | `Site.import_limit_mva` | Team doc |
+| B-20 max-demand charge | $17.19/kW-month on the highest 15-min import each month, all months ($11.03 transmission + $0.03 reliability services + $6.13 distribution) | `Site.demand_charge_per_kw_month` | User, from [PG&E Schedule B-20](https://www.pge.com/tariffs/assets/pdf/tariffbook/ELEC_SCHEDS_B-20.pdf), Sheets 61081/61082-E, eff. 2026-03-01 (not independently checked) |
+| B-20 peak / part-peak delivery demand | $0/kW (Direct Access, transmission voltage) | not modelled (zero) | User, same tariff |
+| Non-bypassable charges, DA-CRS/PCIA | not changed by the battery | not modelled | |
+| Exports | $0, not allowed (`allow_export = False`); only one stress test allows it | `Site.allow_export` | User: no CAISO generator agreement |
+| Peak window | 4–9 PM, no charging inside it | `Site.peak_start_hr`, `no_charge_in_window` | Team doc / grid-relief rule |
+| Value of lost load (VOLL) | $15,000/MWh | `Site.voll` | User assumption (raised from $10,000 on 2026-11-28); no external source |
+| Avoided RA price (dispatch + NPV base) | $38/kW-month Jul–Sep, $14/kW-month other months (~$20 average) | `Site.ra_q3_per_kw_month`, `ra_other_per_kw_month`, `--ra` | User-supplied estimate (unsourced). Context: CPUC reports system RA ~$14.37 (2023) → ~$26.26 (2024)/kW-month, [CPUC decision R.23-10-011, June 2025](https://docs.cpuc.ca.gov/PublishedDocs/Published/G000/M571/K242/571242473.PDF); weighted average $7.67/kW-month cited in [NRG comments to FERC, 2025](https://www.nrg.com/assets/documents/energy-policy/ad25-7-comments-of-travis-kavulla-nrg-ferc-technical-conference-resource-adequacy-051625.pdf) |
+| RA sensitivities | $0, $5 flat (demand-response net), $14 flat, $25 flat | `npv_report.RA_SCHEMES` | User |
+| RA credited MW | MW held through every 4–9 PM interval of every day in the month, chosen by the month LP; at most usable energy × √RTE / 5 h (0.66 × nameplate for 4 h, 1.0 × for 8 h) | `ra_commit_mw`, `solve_month` | Model rule (RA obligation set by 4–9 PM load) |
+
+### Battery
+
+| Parameter | Value | Where | Source |
+|---|---|---|---|
+| Round-trip efficiency | 85 % (AC-AC) | `Battery.rte` | Team doc, from NREL ([Cole, Ramasamy & Turan 2025, NREL/TP-6A40-93281](https://docs.nrel.gov/docs/fy25osti/93281.pdf)) |
+| State of charge | 5–95 %; start = end = 50 % each day | `Battery.soc_*` | Team doc |
+| Cycling | ≤ 1 cycle/day, no degradation cost, no savings fade | `Site.max_cycles_per_day`, `degradation` | Team doc (DER-VET Run 1) |
+| Capex | $217/kWh + $335/kW (≈ $1,200/kW or ≈ $300/kWh for 4 h) | `Econ.capex_per_kwh`, `capex_per_kw` | Team doc: NREL 2025 update ([NREL/TP-6A40-93281](https://docs.nrel.gov/docs/fy25osti/93281.pdf)) scaled to a 2027 start. Not checked against the report; utility-scale, so a campus install may cost more. See also [NREL ATB 2025, utility-scale battery storage](https://atb.nlr.gov/electricity/2025/utility-scale_battery_storage) |
+| Fixed O&M | $48/kW-yr | `Econ.fixed_om_per_kw_yr` | Team doc: NREL, ~4 % of 4-h system $/kW capex; covers degradation at ~1 cycle/day |
+| Lifetime | 15 yr, no replacement | `Econ.years` | Team doc: NREL Li-ion lifetime |
+
+### Finance
+
+| Parameter | Value | Where | Source |
+|---|---|---|---|
+| Discount rate | 5 % nominal | `Econ.discount` | Team doc |
+| Inflation | 2.5 %/yr on all benefits and O&M | `Econ.inflation` | Team doc |
+| ITC | 0 % and 30 % | `npv_report` | IRA §48E clean electricity ITC (storage eligible); tax-exempt entities can claim it via elective (direct) pay: [IRS elective pay FAQ](https://www.irs.gov/credits-deductions/elective-pay-and-transferability-frequently-asked-questions-elective-pay), [Treasury ITC elective pay explainer](https://home.treasury.gov/system/files/8861/ITC%20Elective%20Pay%20Explainer%20vF%201224_0.pdf), [DOE fact sheet for schools and universities](https://app.energy.gov/op-elective-pay-tool/files/fact-sheets/How%20to%20Access%20Clean%20Energy%20Tax%20Credits%20Using%20Elective%20Pay%20-%20Schools%20and%20Universities.pdf). Check current eligibility dates, phase-outs and domestic-content rules after the 2025 tax law changes |
+| Benefits counted | energy savings (LMP) + B-20 demand savings + avoided RA + avoided unserved load × VOLL − fixed O&M | `bess_model.npv` | |
 
 ## Limitations to state in the report
 
@@ -118,11 +184,20 @@ The model does not value that yet.
    That means the model can't co-optimize chillers and tanks with the battery.
 2. **One chiller out is a proxy:** one-third of the chiller share of 10 AM–3 PM CEF energy is moved into 4–9 PM.
    Ask CEF what actually happens (backup chillers? curtailment?) and adjust.
-3. Perfect foresight of prices and load within each day; days are independent.
+3. Perfect foresight of prices and load: within each day, and across the month when the monthly demand cap and RA
+   commitment are chosen. Each day still starts and ends at 50 % SoC, which caps how much a battery can help on
+   multi-day heat waves (see the "battery full at start" stress test).
 4. DST-change days (92/100 intervals) are handled; days with gaps > 1 h and known outage days are skipped.
 5. **Load is net of on-site solar.** Campus PV is behind the meter and not in the data, so true demand is higher
    midday. Grid import is what the 54 MVA limit applies to, so that's fine for dispatch, but `--growth` also
    scales the hidden solar offset. If new load is added without new PV, scaling net load understates midday demand slightly.
+6. **RA is simplified.** Credit = MW held 4–9 PM every day of the month at a flat monthly price. Under the CPUC
+   slice-of-day rules, extra midday charging also adds to the RA obligation in those hours (not modelled), so RA value
+   is somewhat overstated. RA prices are an unsourced estimate; ideally use the DA supplier's actual RA cost.
+7. **2022 and 2023 miss some days** (month-end days without price data, 2023-04-24/25 load gaps), which slightly
+   understates annual energy savings and can miss a monthly peak.
+8. **Battery costs are utility-scale** (NREL) and were taken from the team doc without checking against the report;
+   a campus installation is likely to cost more.
 
 ## Why the packaged tools likely struggled
 
