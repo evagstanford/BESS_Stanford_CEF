@@ -31,6 +31,9 @@ ap.add_argument("--growth", default="1.0,1.1,1.2,1.3",
                 help="load multipliers to test (1.2 = +20%% load)")
 ap.add_argument("--pf", type=float, default=1.0,
                 help="power factor; import limit MW = 54 MVA x pf (DER-VET doc: ~1; Energy Ops measured 0.97 +/- 0.02)")
+ap.add_argument("--ra", default=None,
+                help="avoided RA $/kW-month used in the dispatch as 'Q3,other' (default Site: 38,14); "
+                     "'0,0' = no RA commitment, battery used for energy + demand charge only")
 ap.add_argument("--out", default="results")
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
@@ -38,6 +41,9 @@ os.makedirs(a.out, exist_ok=True)
 df = m.load_stanford_file(a.load)
 pr = m.load_prices(a.prices, df.index)
 site = m.Site(power_factor=a.pf)
+if a.ra is not None:
+    site.ra_q3_per_kw_month, site.ra_other_per_kw_month = (float(v) for v in a.ra.split(","))
+    site.ra_commit = site.ra_q3_per_kw_month > 0 or site.ra_other_per_kw_month > 0
 print(f"import limit {site.import_limit_mw:.2f} MW (54 MVA x pf {a.pf}); "
       f"excluding outage days {', '.join(m.KNOWN_OUTAGES)}")
 bats = m.DEFAULT_BATTERIES
@@ -56,6 +62,17 @@ for gscale in growth:
         d, _ = m.run_period(yr, pr, b, site, mode="cost", load_scale=gscale)
         d["growth"] = gscale
         daily_all.append(d)
+        # B-20 max-demand charge: highest 15-min import in each calendar month
+        mon_peak = d.groupby(pd.to_datetime(d.date).dt.to_period("M")).day_peak_mw.max()
+        demand_M = mon_peak.sum() * 1000 * site.demand_charge_per_kw_month / 1e6
+        # RA credit: MW held through 4-9 PM on EVERY day of the month (min over days)
+        K = m.ra_commit_mw(b, site) if site.ra_commit else 0.0
+        if b.power_mw > 0:
+            gm = d.groupby(pd.to_datetime(d.date).dt.to_period("M"))
+            ra_mon = np.minimum(gm.ra_window_min_mw.min(), gm.ra_commit_mw.max())
+        else:
+            ra_mon = pd.Series(0.0, index=mon_peak.index)
+        q3 = ra_mon.index.month.isin([7, 8, 9])
         summ = dict(
             growth=gscale, battery=b.name, days=len(d),
             energy_cost_M=d.energy_cost.sum() / 1e6,
@@ -63,6 +80,14 @@ for gscale in growth:
             mean_peak_window_mw=d.peak_window_mw.mean(),
             window_mwh=d.window_mwh.sum(),
             unserved_mwh=d.unserved_mwh.sum(),
+            unserved_cost_M=d.unserved_cost.sum() / 1e6,      # unserved MWh x VOLL
+            mean_monthly_demand_mw=mon_peak.mean(),
+            demand_charge_M=demand_M,                         # B-20 delivery max-demand charge
+            ra_commit_max_mw=K,                              # most the battery could hold 4-9 PM
+            ra_mw_avg=float(ra_mon.mean()),                  # MW actually committed, monthly avg
+            ra_mw_months_q3=float(ra_mon[q3].sum()),          # sum of credited MW, Jul-Sep
+            ra_mw_months_other=float(ra_mon[~q3].sum()),      # sum of credited MW, other months
+            total_cost_M=d.total_cost.sum() / 1e6 + demand_M, # energy + unserved at VOLL + demand charge
             days_with_shed=int((d.unserved_mwh > 1e-6).sum()),
             hours_load_over_limit=d.hours_over_limit_nobess.sum(),
             cycles=d.discharged_mwh.sum() / max(b.energy_mwh, 1e-9) if b.power_mw else 0,
@@ -72,12 +97,16 @@ for gscale in growth:
             base = summ
         summ["energy_savings_k$"] = (base["energy_cost_M"] - summ["energy_cost_M"]) * 1000
         summ["avoided_unserved_mwh"] = base["unserved_mwh"] - summ["unserved_mwh"]
+        summ["demand_savings_k$"] = (base["demand_charge_M"] - summ["demand_charge_M"]) * 1000
+        # energy_savings_k$ alone is understated when the battery serves load that No BESS
+        # shed (it has to buy that energy); total_savings_k$ = energy savings + avoided VOLL
+        summ["total_savings_k$"] = (base["total_cost_M"] - summ["total_cost_M"]) * 1000
         summ["avoided_emissions_t"] = (base["emissions_kt"] - summ["emissions_kt"]) * 1000
         rows.append(summ)
 annual = pd.DataFrame(rows)
 annual.round(3).to_csv(f"{a.out}/annual_summary.csv", index=False)
 pd.concat(daily_all).to_csv(f"{a.out}/daily_results.csv", index=False)
-print(annual[["growth", "battery", "energy_savings_k$", "max_peak_window_mw",
+print(annual[["growth", "battery", "energy_savings_k$", "demand_savings_k$", "total_savings_k$", "max_peak_window_mw",
               "unserved_mwh", "days_with_shed"]].round(1).to_string(index=False))
 
 # ---------------------------------------------------------------- 2. day charts
@@ -113,9 +142,9 @@ def dispatch_chart(day, mode, gscale, fname, title, soc_start=None, soc_end="sam
     dt = t[1] - t[0]
     win_lo = t[0].normalize() + pd.Timedelta(hours=site.peak_start_hr)
     win_hi = t[0].normalize() + pd.Timedelta(hours=site.peak_end_hr)
-    for ax, b in zip(axes, bats):
-        r = m.solve_day(g.total_mw.values * gscale, pr.loc[t, "lmp"].values, t.hour, b, site, mode=mode,
-                        soc_start=soc_start, soc_end=soc_end)
+    res = [m.solve_day(g.total_mw.values * gscale, pr.loc[t, "lmp"].values, t.hour, b, site, mode=mode,
+                       soc_start=soc_start, soc_end=soc_end) for b in bats]
+    for ax, b, r in zip(axes, bats, res):
         L = g.total_mw.values * gscale
         ax.axvspan(win_lo, win_hi, color="#FFE8B0", alpha=.6, lw=0, zorder=0)
         ax.text(win_lo + (win_hi - win_lo) / 2, 0.97, "4-9 PM peak window",
@@ -129,8 +158,14 @@ def dispatch_chart(day, mode, gscale, fname, title, soc_start=None, soc_end="sam
         ax.plot(t, L, color=LOAD_COL, lw=1.2, zorder=4)
         ax.plot(t, r["grid"], color=GRID_COL, lw=2.2, zorder=5)
         ax.set_ylabel("MW")
-        ax.set_title(f"{b.name}: cost ${r['energy_cost']/1e3:,.0f}k, 4-9 PM peak {r['peak_window_mw']:.1f} MW"
-                     + (f", unserved {r['unserved_mwh']:.1f} MWh" if r['unserved_mwh'] > 0 else "")
+        shed = r["unserved_mwh"] > 1e-3
+        cheap_by_shed = shed and any(o["unserved_mwh"] < r["unserved_mwh"] - 1e-3
+                                     and o["energy_cost"] > r["energy_cost"] for o in res)
+        ax.set_title(f"{b.name}: 4-9 PM peak {r['peak_window_mw']:.1f} MW, energy ${r['energy_cost']/1e3:,.0f}k"
+                     + (f" + {r['unserved_mwh']:.1f} MWh unserved @ VOLL ${r['unserved_cost']/1e3:,.0f}k"
+                        f" = total ${r['total_cost']/1e3:,.0f}k" if shed else "")
+                     + ("\nNOTE: energy cost is lower than a battery case only because load is shed"
+                        if cheap_by_shed else "")
                      + (f", pre-charge used {r['soc_drawdown_mwh']:.1f} MWh" if r['soc_drawdown_mwh'] > 0.05 else ""),
                      fontsize=9, loc="left")
         ax.tick_params(labelbottom=True, labelsize=8)     # time labels on every panel
@@ -146,7 +181,7 @@ def dispatch_chart(day, mode, gscale, fname, title, soc_start=None, soc_end="sam
         Line2D([], [], color=GRID_COL, lw=2.2, label="grid import"),
         Patch(color="#2CA02C", alpha=.35, label="battery discharge"),
         Patch(color="#FF7F0E", alpha=.35, label="battery charge"),
-        Patch(color="red", alpha=.6, label="unserved load"),
+        Patch(color="red", alpha=.6, label=f"unserved load (priced at VOLL ${site.voll:,.0f}/MWh)"),
         Line2D([], [], color="red", ls="--", lw=1, label=f"{site.import_limit_mw:.0f} MW import limit"),
         Patch(color="#FFE8B0", alpha=.6, label="4-9 PM peak window (no charging)"),
         Line2D([], [], color=LMP_COL, ls=":", lw=1.3, label="LMP, right axis (top panel)"),
@@ -186,12 +221,29 @@ fig, axs = plt.subplots(1, 2, figsize=(11, 4.2))
 for ax, gs in zip(axs, (1.0, max(growth))):
     g = day_slice(hw_day)
     nb = m.solve_day(g.total_mw.values * gs, pr.loc[g.index, "lmp"].values, g.index.hour, bats[0], site)
-    ax.scatter(nb["peak_window_mw"], nb["energy_cost"] / 1e3, color="#888", s=50, label="No BESS", zorder=3)
+    nb_shed = nb["unserved_mwh"] > 1e-3
+    ax.scatter(nb["peak_window_mw"], nb["energy_cost"] / 1e3, s=50, label="No BESS", zorder=3,
+               color="white" if nb_shed else "#888", edgecolor="#888", lw=1.5)
+    shed_pts = []
     for b in bats[1:]:
         c = curves[(curves.battery == b.name) & (curves.growth == gs)]
         ax.plot(c.peak_window_mw, c.energy_cost / 1e3, "o-", ms=3, color=COL[b.name], label=b.name)
+        s = c[c.unserved_mwh > 1e-3]
+        if len(s):
+            ax.scatter(s.peak_window_mw, s.energy_cost / 1e3, s=40, facecolor="white",
+                       edgecolor=COL[b.name], lw=1.5, zorder=4)
+            shed_pts.append(f"{b.name}: {s.unserved_mwh.max():.1f} MWh shed")
+    if nb_shed:
+        ax.annotate(f"No BESS looks cheapest only because\n{nb['unserved_mwh']:.1f} MWh is shed (not bought).\n"
+                    f"With VOLL: ${nb['total_cost']/1e3:,.0f}k total",
+                    (nb["peak_window_mw"], nb["energy_cost"] / 1e3), xytext=(-10, 40),
+                    textcoords="offset points", ha="right", va="bottom",
+                    arrowprops=dict(arrowstyle="-", color="#888", lw=.8), fontsize=7.5, color="#444")
+    if shed_pts:
+        ax.text(.02, .02, "hollow markers = load shed, not priced here:\n" + "\n".join(shed_pts),
+                transform=ax.transAxes, fontsize=7, color="#444", va="bottom")
     ax.set_xlabel("max grid draw 4-9 PM (MW)")
-    ax.set_ylabel("daily energy cost, $k\n(unserved load not priced)")
+    ax.set_ylabel("daily energy cost, $k\n(excludes unserved load; see labels)")
     ax.set_title(f"Heat-wave day {hw_day.date()}, load x{gs:.1f}", fontsize=10)
     ax.grid(alpha=.3)
 axs[0].legend(fontsize=8)
@@ -213,7 +265,7 @@ for frac in (0.0, 1 / 3):
     for b in bats:
         r = m.solve_day(L, lmp, hrs, b, site, mode="peak")
         stress.append(dict(test="one chiller out" if frac else "normal", battery=b.name,
-                           peak_window_mw=r["peak_window_mw"], cost_k=r["energy_cost"] / 1e3,
+                           peak_window_mw=r["peak_window_mw"], cost_k=r["energy_cost"] / 1e3, total_cost_k=r["total_cost"] / 1e3,
                            unserved_mwh=r["unserved_mwh"]))
 # (b) battery full at start of the heat-wave day (pre-charged the night before),
 #     may end at soc_min; vs the base rule start = end = 50%. Min peak.
@@ -225,7 +277,7 @@ for gs in (1.0, max(growth)):
         for lab, kw in (("start=end=50%", {}), ("full at start, end free", dict(soc_start=FULL, soc_end="free"))):
             r = m.solve_day(L, lmp, hrs, b, site, mode="peak", **kw)
             stress.append(dict(test=f"heat wave x{gs:.1f}: {lab}", growth=gs, battery=b.name,
-                               peak_window_mw=r["peak_window_mw"], cost_k=r["energy_cost"] / 1e3,
+                               peak_window_mw=r["peak_window_mw"], cost_k=r["energy_cost"] / 1e3, total_cost_k=r["total_cost"] / 1e3,
                                unserved_mwh=r["unserved_mwh"], soc_drawdown_mwh=r["soc_drawdown_mwh"]))
 # (c) export allowed, annual, min-cost
 site_x = copy.copy(site); site_x.allow_export = True
@@ -242,30 +294,7 @@ stress.round(2).to_csv(f"{a.out}/stress_tests.csv", index=False)
 
 # ---------------------------------------------------------------- 5. NPV
 print("5. NPV ...")
-nrows = []
-for gs in growth:
-    for b in bats[1:]:
-        r = annual[(annual.growth == gs) & (annual.battery == b.name)].iloc[0]
-        for itc in (0.0, 0.30):
-            ec = m.Econ(itc=itc)
-            v = m.npv(b, r["energy_savings_k$"] * 1000, r["avoided_unserved_mwh"], site, ec)
-            nrows.append(dict(growth=gs, battery=b.name, itc=itc, **{k: v[k] / 1e6 for k in v}))
-npv_df = pd.DataFrame(nrows)
-npv_df.round(2).to_csv(f"{a.out}/npv.csv", index=False)
-
-fig, axs = plt.subplots(1, len(growth), figsize=(3.2 * len(growth), 3.8), sharey=True)
-for ax, gs in zip(np.atleast_1d(axs), growth):
-    s = npv_df[npv_df.growth == gs]
-    x = np.arange(len(bats) - 1)
-    for i, itc in enumerate((0.0, 0.30)):
-        v = s[s.itc == itc].npv.values
-        ax.bar(x + (i - .5) * .38, v, .38, label=f"ITC {int(itc*100)}%",
-               color=["#888", "#2CA02C"][i])
-    ax.axhline(0, color="k", lw=.8)
-    ax.set_xticks(x); ax.set_xticklabels([b.name.replace(" x ", "\nx") for b in bats[1:]], fontsize=7)
-    ax.set_title(f"load x{gs:.1f}", fontsize=10)
-np.atleast_1d(axs)[0].set_ylabel(f"{m.Econ().years}-yr NPV ($M)")
-np.atleast_1d(axs)[0].legend(fontsize=8)
-fig.tight_layout(); fig.savefig(f"{a.out}/npv.png", dpi=130); plt.close(fig)
-print(npv_df[npv_df.itc == 0.3][["growth", "battery", "capex", "annual_benefit", "npv"]].round(2).to_string(index=False))
+import npv_report
+_, sens = npv_report.make(a.out, annual, site, f", {a.year} prices")
+print(sens.to_string())
 print("done ->", a.out)
