@@ -288,7 +288,7 @@ EIA 0.9 / 1.25 / 1.6 %/yr) is computed; `bill_growth.png` splits each case's 15-
 its PV equals the lifetime NPV). Avoided unserved load at VOLL is kept out of the bill (`outage_cost_voll_*`
 columns). The PV of the bill difference is checked against `lifetime_npv` without VOLL.
 
-*Weather years.* Each year in `--weather-years` (default 2022–2025) is a separate weather sample: that year's
+*Weather years.* Each year in `--weather-years` (default 2023–2025, the base case) is a separate weather sample: that year's
 load shape with that year's LMPs, scaled by the same growth path from the 2025 baseline (annual load is within 3 %
 across these years, so they differ mainly in weather and prices). The main case is the average; charts show the
 min–max range, and `weather_years.png` shows each year. The CSVs carry a `weather_year` column (`avg` = average).
@@ -296,6 +296,20 @@ min–max range, and `weather_years.png` shows each year. The CSVs carry a `weat
 `results_lifetime_2025/cache_<year>.csv`, with missing runs solved (needs `--load`, ~2 min).
 `--weather-years 2025` gives the single-year result. The spread is wide: shedding at ×1.25 load ranges from 6 MWh
 (2023) to 443 MWh (2022), and 2022 also had ~2× the 2025 average LMP.
+
+*Heat-wave stress case* (`heatwave_stress.py`, same `--load` and `--out`). 2022 is left out of the base case
+because it combines two separate shocks: the September 2022 heat wave and gas-crisis LMPs at about 2× 2025.
+Equal-weighting it would treat both as happening one year in four. The stress case keeps the weather and drops
+the price shock. It runs the 2022 load shape with each of the 2023, 2024 and 2025 LMP years, matched by calendar
+date and time, and averages the three. Because the prices are the base-case prices, the gap between base and
+stress is the weather. Caveat: the price spikes that came with the 2022 heat wave are dropped too.
+Outputs:
+- `stress_value.png`: base vs heat-wave 15-yr value per finalist (bill saving + avoided outage).
+- `shed_vs_load.png`: MWh shed per year vs load level, base vs heat wave.
+- `heatwave_dispatch.png`: the heat-wave days at 2041 load, with each finalist's dispatch and state of charge.
+- `stress_summary.csv/.png`: headline table.
+- `stress_totals.csv`: every growth case.
+- Caches: `heat_2022load_<P>prices.csv`.
 
 *CO₂* = Σ charge × MOER − Σ discharge × MOER per 15 min (`co2_by_year.csv`, `co2_totals.csv`, `co2_by_year.png`),
 for every weather year with a `data/moer_<year>_pge.csv`, averaged. It needs `--load` and solves 15 year-long runs per

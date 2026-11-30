@@ -21,11 +21,13 @@ CO2: marginal emissions, per 15 min, from the year-long cost-optimal dispatch:
 Every growth case in --rates is computed; the per-year charts show --rate, and bill_growth.png
 compares the 15-yr saving across all cases, split by component.
 
-WEATHER: each year in --weather-years (default 2022-2025) is run as a separate "weather year": that
+WEATHER: each year in --weather-years (default 2023-2025) is run as a separate "weather year": that
 year's 15-min load shape paired with that year's LMPs (hot years and high prices go together),
 scaled by the same growth path from the --year baseline (average load is within 3 % across
 2022-2025, so the years differ mainly in weather and prices). The main case is the AVERAGE over
-weather years; charts show the min-max range across them. --year uses --cache; other years are
+weather years; charts show the min-max range across them. 2022 is left out of the base case: it
+combines a record heat wave with gas-crisis prices (~2x 2025). heatwave_stress.py runs the 2022 load
+shape with 2023-2025 prices as a separate heat-wave stress case. --year uses --cache; other years are
 cached in <out>/weather_<year>.csv, seeded from --seed-cache rows where present (same settings),
 and the missing runs are solved here (needs --load).
 
@@ -49,7 +51,7 @@ import bess_model as m
 ap = argparse.ArgumentParser()
 ap.add_argument("--load", help="Stanford load file (needed to solve runs not yet cached)")
 ap.add_argument("--year", type=int, default=2025, help="baseline year: growth is measured from it; uses --cache")
-ap.add_argument("--weather-years", default="2022,2023,2024,2025",
+ap.add_argument("--weather-years", default="2023,2024,2025",
                 help="load-shape + price years averaged as weather samples (just --year for one year)")
 ap.add_argument("--seed-cache", default="results_lifetime_2025/cache_{y}.csv",
                 help="existing annual runs per weather year to reuse ({y} = year), same model settings")
@@ -401,8 +403,8 @@ def weather_chart(tot_w, names, col, rate, peaks, path):
     ax.legend(handles=h, frameon=False, fontsize=8, loc="upper right")
     fig.suptitle(f"Total value by weather year, {rate:.2%}/yr load growth (each year's load shape and prices, "
                  f"scaled to 2027-2041 load)", x=0.01, ha="left", fontsize=12)
-    fig.text(0.01, 0.905, "Peak = that year's measured campus peak. Hot years shed more load without a battery; "
-             "2022 also had high gas-driven prices, which raise the energy and RA value.", fontsize=8, color=INK2)
+    fig.text(0.01, 0.905, "Peak = that year's measured campus peak. Hot years shed more load without a battery "
+             "(heat-wave stress case: heatwave_stress.py).", fontsize=8, color=INK2)
     fig.tight_layout(rect=(0, 0, 1, 0.89))
     fig.savefig(path, dpi=160); plt.close(fig)
 
