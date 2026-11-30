@@ -29,6 +29,7 @@ RA_BASE = "$38 Q3 / $14 other"   # = Site.ra_q3/other_per_kw_month, used in the 
 C_ENERGY, C_RA, C_REL = "#257de0", "#00b894", "#f2a600"
 C_DEM = "#6a4ce2"
 C_OM, C_CAPEX = "#f47230", "#9a9a9a"
+C_AUG = "#ee7fac"    # categorical slot 5 (magenta)
 INK, INK2 = "#191919", "#666666"
 
 
@@ -40,17 +41,21 @@ def pv_factor(ec: m.Econ, fade=True):
     return f.sum()
 
 
-def npv_table(annual: pd.DataFrame, site: m.Site) -> pd.DataFrame:
+def npv_table(annual: pd.DataFrame, site: m.Site, econ: m.Econ = None) -> pd.DataFrame:
+    """econ: base finance/augmentation settings (default m.Econ()); ITC is swept 0 / 30 %."""
+    import dataclasses
+    econ = econ or m.Econ()
     rows = []
     for _, r in annual[annual.battery != "No BESS"].iterrows():
-        b = next(b for b in m.DEFAULT_BATTERIES if b.name == r.battery)
+        b = m.battery_from_name(r.battery)
         for ra, (rs, ro) in RA_SCHEMES.items():
             ra_val = (r["ra_mw_months_q3"] * rs + r["ra_mw_months_other"] * ro) * 1000
             for itc in (0.0, 0.30):
-                ec = m.Econ(itc=itc)
+                ec = dataclasses.replace(econ, itc=itc)
                 dem = r.get("demand_savings_k$", 0.0) * 1000
                 v = m.npv(b, r["energy_savings_k$"] * 1000, r["avoided_unserved_mwh"], site, ec,
-                          annual_demand_savings=dem, annual_ra_value=ra_val)
+                          annual_demand_savings=dem, annual_ra_value=ra_val,
+                          cycles_per_yr=r["cycles"])
                 fs, f = pv_factor(ec, True), pv_factor(ec, False)
                 rows.append(dict(
                     growth=r.growth, battery=b.name, ra_scheme=ra, itc=itc,
@@ -62,13 +67,16 @@ def npv_table(annual: pd.DataFrame, site: m.Site) -> pd.DataFrame:
                     pv_energy=r["energy_savings_k$"] / 1e3 * fs, pv_demand=dem / 1e6 * fs,
                     pv_ra=v["ra_value"] / 1e6 * f,
                     pv_reliability=v["reliability_value"] / 1e6 * fs, pv_om=-v["om"] / 1e6 * f,
+                    cycles_yr=r["cycles"], fade_per_yr=v.get("fade_per_yr", 0.0),
+                    oversize_capex=v["oversize_capex"] / 1e6,
+                    pv_augmentation=-v["pv_augmentation"] / 1e6,
                     npv=v["npv"] / 1e6))
     return pd.DataFrame(rows)
 
 
 def stacked_chart(t: pd.DataFrame, fname: str, title: str):
     growth = sorted(t.growth.unique())
-    bats = [b.name for b in m.DEFAULT_BATTERIES[1:]]
+    bats = list(dict.fromkeys(t.battery))   # battery order as in the table
     base = t[(t.ra_scheme == RA_BASE) & (t.itc == 0.0)]
     itc30 = t[(t.ra_scheme == RA_BASE) & (t.itc == 0.3)]
     fig, axs = plt.subplots(1, len(growth), figsize=(3.4 * len(growth), 4.6), sharey=True)
@@ -86,6 +94,7 @@ def stacked_chart(t: pd.DataFrame, fname: str, title: str):
                              (s.pv_ra.values, C_RA, f"avoided RA ({RA_BASE.replace('$', '\\$')}/kW-mo, MW held 4-9 PM)"),
                              (s.pv_reliability.values, C_REL, "avoided unserved load (VOLL)"),
                              (s.pv_om.values, C_OM, "fixed O&M"),
+                             (s.pv_augmentation.values, C_AUG, "augmentation top-ups"),
                              (-s.capex.values, C_CAPEX, "capex")):
             pos, neg = np.clip(vals, 0, None), np.clip(vals, None, 0)
             ax.bar(x, pos, w, bottom=up, color=c, edgecolor="white", lw=1.5, label=lab)
@@ -111,13 +120,14 @@ def stacked_chart(t: pd.DataFrame, fname: str, title: str):
              "\\$17.19/kW-month (peak/part-peak delivery demand \\$0). Exports \\$0. RA: avoided procurement, "
              "MW held 4-9 PM every day of the month, chosen by the dispatch.\n"
              "VOLL \\$15k/MWh. Bars: no ITC. 5 % nominal discount, 2.5 % escalation. "
+             "Capex includes day-1 oversize for fade; top-ups every 5 yr hold nameplate MWh. "
              "Negative demand-charge segment = RA charging raises the monthly peak.", fontsize=7, color=INK2)
     fig.tight_layout(rect=(0, .05, 1, .87))
     fig.savefig(fname, dpi=150); plt.close(fig)
 
 
-def make(out: str, annual: pd.DataFrame, site: m.Site, label: str = ""):
-    t = npv_table(annual, site)
+def make(out: str, annual: pd.DataFrame, site: m.Site, label: str = "", econ: m.Econ = None):
+    t = npv_table(annual, site, econ)
     t.round(3).to_csv(f"{out}/npv.csv", index=False)
     stacked_chart(t, f"{out}/npv.png", f"15-year NPV by benefit stream{label}")
     # compact sensitivity: NPV vs RA price, growth x1.0

@@ -1,0 +1,865 @@
+variant,growth,battery,fade_per_yr,oversize_capex,pv_augmentation,npv
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,5 MW x 2h,0.036,0.388,-0.469,4.768
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,10 MW x 2h,0.035,0.77,-0.933,6.112
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,15 MW x 2h,0.035,1.146,-1.388,6.656
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,20 MW x 2h,0.035,1.512,-1.831,6.971
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,25 MW x 2h,0.035,1.879,-2.275,7.03
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,30 MW x 2h,0.034,2.237,-2.708,6.785
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,40 MW x 2h,0.034,2.934,-3.552,5.946
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,50 MW x 2h,0.033,3.598,-4.356,4.763
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,5 MW x 4h,0.035,0.76,-0.92,8.009
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,10 MW x 4h,0.035,1.506,-1.823,10.853
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,15 MW x 4h,0.034,2.23,-2.699,12.643
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,20 MW x 4h,0.034,2.935,-3.553,13.755
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,25 MW x 4h,0.033,3.598,-4.356,14.53
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,30 MW x 4h,0.033,4.253,-5.149,15.077
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,40 MW x 4h,0.031,5.409,-6.548,13.006
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,50 MW x 4h,0.025,5.453,-6.601,3.369
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,5 MW x 8h,0.03,1.309,-1.585,11.453
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,10 MW x 8h,0.027,2.379,-2.88,14.42
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,15 MW x 8h,0.025,3.32,-4.019,14.91
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,20 MW x 8h,0.025,4.269,-5.169,14.369
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,25 MW x 8h,0.024,5.181,-6.272,12.1
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,30 MW x 8h,0.021,5.407,-6.546,3.613
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,40 MW x 8h,0.015,5.375,-6.508,-16.544
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.0,50 MW x 8h,0.012,5.339,-6.463,-37.363
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,5 MW x 2h,0.036,0.388,-0.47,4.998
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,10 MW x 2h,0.036,0.771,-0.933,6.503
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,15 MW x 2h,0.035,1.149,-1.391,7.151
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,20 MW x 2h,0.035,1.519,-1.839,7.517
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,25 MW x 2h,0.035,1.882,-2.278,7.687
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,30 MW x 2h,0.035,2.249,-2.722,7.601
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,40 MW x 2h,0.034,2.949,-3.57,6.891
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,50 MW x 2h,0.033,3.631,-4.396,5.797
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,5 MW x 4h,0.035,0.761,-0.921,8.384
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,10 MW x 4h,0.035,1.509,-1.827,11.397
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,15 MW x 4h,0.034,2.241,-2.713,13.454
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,20 MW x 4h,0.034,2.954,-3.576,14.685
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,25 MW x 4h,0.033,3.631,-4.396,15.563
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,30 MW x 4h,0.033,4.282,-5.184,16.263
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,40 MW x 4h,0.032,5.606,-6.787,16.198
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,50 MW x 4h,0.028,6.023,-7.292,8.92
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,5 MW x 8h,0.03,1.322,-1.6,11.962
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,10 MW x 8h,0.028,2.427,-2.938,15.45
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,15 MW x 8h,0.026,3.37,-4.08,16.41
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,20 MW x 8h,0.025,4.314,-5.222,16.049
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,25 MW x 8h,0.024,5.278,-6.39,15.03
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,30 MW x 8h,0.023,5.93,-7.179,9.703
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,40 MW x 8h,0.017,5.925,-7.173,-10.02
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.1,50 MW x 8h,0.014,5.885,-7.124,-30.691
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,5 MW x 2h,0.036,0.387,-0.469,9.229
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,10 MW x 2h,0.036,0.772,-0.934,12.515
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,15 MW x 2h,0.035,1.151,-1.394,13.247
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,20 MW x 2h,0.035,1.522,-1.843,13.663
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,25 MW x 2h,0.035,1.887,-2.285,13.921
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,30 MW x 2h,0.035,2.255,-2.729,13.968
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,40 MW x 2h,0.034,2.963,-3.588,13.387
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,50 MW x 2h,0.034,3.642,-4.409,12.238
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,5 MW x 4h,0.035,0.76,-0.92,14.347
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,10 MW x 4h,0.035,1.513,-1.831,17.532
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,15 MW x 4h,0.035,2.249,-2.722,19.809
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,20 MW x 4h,0.034,2.956,-3.579,21.2
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,25 MW x 4h,0.034,3.639,-4.405,22.006
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,30 MW x 4h,0.033,4.281,-5.183,22.011
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,40 MW x 4h,0.032,5.561,-6.732,21.375
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,50 MW x 4h,0.03,6.437,-7.793,16.554
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,5 MW x 8h,0.031,1.331,-1.611,18.041
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,10 MW x 8h,0.028,2.463,-2.982,22.07
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,15 MW x 8h,0.026,3.424,-4.145,23.428
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,20 MW x 8h,0.025,4.355,-5.272,23.033
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,25 MW x 8h,0.024,5.268,-6.377,21.273
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,30 MW x 8h,0.024,6.125,-7.415,17.63
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,40 MW x 8h,0.019,6.423,-7.776,0.736
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.2,50 MW x 8h,0.015,6.435,-7.791,-18.511
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,5 MW x 2h,0.036,0.386,-0.468,45.984
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,10 MW x 2h,0.035,0.767,-0.929,66.134
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,15 MW x 2h,0.035,1.139,-1.379,75.6
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,20 MW x 2h,0.035,1.501,-1.818,81.841
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,25 MW x 2h,0.034,1.853,-2.243,84.714
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,30 MW x 2h,0.034,2.194,-2.656,85.633
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,40 MW x 2h,0.033,2.879,-3.485,85.084
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,50 MW x 2h,0.033,3.533,-4.277,83.353
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,5 MW x 4h,0.035,0.753,-0.911,67.859
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,10 MW x 4h,0.034,1.48,-1.792,85.701
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,15 MW x 4h,0.033,2.173,-2.631,91.469
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,20 MW x 4h,0.033,2.848,-3.448,92.906
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,25 MW x 4h,0.032,3.517,-4.257,93.112
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,30 MW x 4h,0.032,4.143,-5.016,93.16
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,40 MW x 4h,0.03,5.255,-6.362,90.608
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,50 MW x 4h,0.028,6.12,-7.409,85.983
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,5 MW x 8h,0.03,1.299,-1.572,85.02
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,10 MW x 8h,0.028,2.389,-2.892,94.881
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,15 MW x 8h,0.026,3.331,-4.033,95.662
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,20 MW x 8h,0.024,4.237,-5.13,94.835
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,25 MW x 8h,0.024,5.149,-6.234,92.852
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,30 MW x 8h,0.023,5.964,-7.22,89.132
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,40 MW x 8h,0.019,6.599,-7.989,74.321
+"base: PNNL fade, DC-block top-ups every 5 yr, PNNL O&M",1.3,50 MW x 8h,0.015,6.644,-8.043,55.628
+"NREL all-in O&M $48, no explicit augmentation",1.0,5 MW x 2h,0.0,0.0,-0.0,2.992
+"NREL all-in O&M $48, no explicit augmentation",1.0,10 MW x 2h,0.0,0.0,-0.0,2.548
+"NREL all-in O&M $48, no explicit augmentation",1.0,15 MW x 2h,0.0,0.0,-0.0,1.289
+"NREL all-in O&M $48, no explicit augmentation",1.0,20 MW x 2h,0.0,0.0,-0.0,-0.22
+"NREL all-in O&M $48, no explicit augmentation",1.0,25 MW x 2h,0.0,0.0,-0.0,-1.983
+"NREL all-in O&M $48, no explicit augmentation",1.0,30 MW x 2h,0.0,0.0,-0.0,-4.072
+"NREL all-in O&M $48, no explicit augmentation",1.0,40 MW x 2h,0.0,0.0,-0.0,-8.637
+"NREL all-in O&M $48, no explicit augmentation",1.0,50 MW x 2h,0.0,0.0,-0.0,-13.618
+"NREL all-in O&M $48, no explicit augmentation",1.0,5 MW x 4h,0.0,0.0,-0.0,7.056
+"NREL all-in O&M $48, no explicit augmentation",1.0,10 MW x 4h,0.0,0.0,-0.0,8.914
+"NREL all-in O&M $48, no explicit augmentation",1.0,15 MW x 4h,0.0,0.0,-0.0,9.672
+"NREL all-in O&M $48, no explicit augmentation",1.0,20 MW x 4h,0.0,0.0,-0.0,9.709
+"NREL all-in O&M $48, no explicit augmentation",1.0,25 MW x 4h,0.0,0.0,-0.0,9.317
+"NREL all-in O&M $48, no explicit augmentation",1.0,30 MW x 4h,0.0,0.0,-0.0,8.678
+"NREL all-in O&M $48, no explicit augmentation",1.0,40 MW x 4h,0.0,0.0,-0.0,3.893
+"NREL all-in O&M $48, no explicit augmentation",1.0,50 MW x 4h,0.0,0.0,-0.0,-10.913
+"NREL all-in O&M $48, no explicit augmentation",1.0,5 MW x 8h,0.0,0.0,-0.0,11.713
+"NREL all-in O&M $48, no explicit augmentation",1.0,10 MW x 8h,0.0,0.0,-0.0,14.412
+"NREL all-in O&M $48, no explicit augmentation",1.0,15 MW x 8h,0.0,0.0,-0.0,14.348
+"NREL all-in O&M $48, no explicit augmentation",1.0,20 MW x 8h,0.0,0.0,-0.0,13.273
+"NREL all-in O&M $48, no explicit augmentation",1.0,25 MW x 8h,0.0,0.0,-0.0,10.385
+"NREL all-in O&M $48, no explicit augmentation",1.0,30 MW x 8h,0.0,0.0,-0.0,-0.236
+"NREL all-in O&M $48, no explicit augmentation",1.0,40 MW x 8h,0.0,0.0,-0.0,-25.73
+"NREL all-in O&M $48, no explicit augmentation",1.0,50 MW x 8h,0.0,0.0,-0.0,-51.897
+"NREL all-in O&M $48, no explicit augmentation",1.1,5 MW x 2h,0.0,0.0,-0.0,3.222
+"NREL all-in O&M $48, no explicit augmentation",1.1,10 MW x 2h,0.0,0.0,-0.0,2.94
+"NREL all-in O&M $48, no explicit augmentation",1.1,15 MW x 2h,0.0,0.0,-0.0,1.791
+"NREL all-in O&M $48, no explicit augmentation",1.1,20 MW x 2h,0.0,0.0,-0.0,0.341
+"NREL all-in O&M $48, no explicit augmentation",1.1,25 MW x 2h,0.0,0.0,-0.0,-1.322
+"NREL all-in O&M $48, no explicit augmentation",1.1,30 MW x 2h,0.0,0.0,-0.0,-3.23
+"NREL all-in O&M $48, no explicit augmentation",1.1,40 MW x 2h,0.0,0.0,-0.0,-7.66
+"NREL all-in O&M $48, no explicit augmentation",1.1,50 MW x 2h,0.0,0.0,-0.0,-12.512
+"NREL all-in O&M $48, no explicit augmentation",1.1,5 MW x 4h,0.0,0.0,-0.0,7.432
+"NREL all-in O&M $48, no explicit augmentation",1.1,10 MW x 4h,0.0,0.0,-0.0,9.466
+"NREL all-in O&M $48, no explicit augmentation",1.1,15 MW x 4h,0.0,0.0,-0.0,10.506
+"NREL all-in O&M $48, no explicit augmentation",1.1,20 MW x 4h,0.0,0.0,-0.0,10.681
+"NREL all-in O&M $48, no explicit augmentation",1.1,25 MW x 4h,0.0,0.0,-0.0,10.422
+"NREL all-in O&M $48, no explicit augmentation",1.1,30 MW x 4h,0.0,0.0,-0.0,9.926
+"NREL all-in O&M $48, no explicit augmentation",1.1,40 MW x 4h,0.0,0.0,-0.0,7.522
+"NREL all-in O&M $48, no explicit augmentation",1.1,50 MW x 4h,0.0,0.0,-0.0,-4.102
+"NREL all-in O&M $48, no explicit augmentation",1.1,5 MW x 8h,0.0,0.0,-0.0,12.251
+"NREL all-in O&M $48, no explicit augmentation",1.1,10 MW x 8h,0.0,0.0,-0.0,15.548
+"NREL all-in O&M $48, no explicit augmentation",1.1,15 MW x 8h,0.0,0.0,-0.0,15.959
+"NREL all-in O&M $48, no explicit augmentation",1.1,20 MW x 8h,0.0,0.0,-0.0,15.05
+"NREL all-in O&M $48, no explicit augmentation",1.1,25 MW x 8h,0.0,0.0,-0.0,13.529
+"NREL all-in O&M $48, no explicit augmentation",1.1,30 MW x 8h,0.0,0.0,-0.0,7.01
+"NREL all-in O&M $48, no explicit augmentation",1.1,40 MW x 8h,0.0,0.0,-0.0,-17.991
+"NREL all-in O&M $48, no explicit augmentation",1.1,50 MW x 8h,0.0,0.0,-0.0,-44.018
+"NREL all-in O&M $48, no explicit augmentation",1.2,5 MW x 2h,0.0,0.0,-0.0,7.452
+"NREL all-in O&M $48, no explicit augmentation",1.2,10 MW x 2h,0.0,0.0,-0.0,8.954
+"NREL all-in O&M $48, no explicit augmentation",1.2,15 MW x 2h,0.0,0.0,-0.0,7.891
+"NREL all-in O&M $48, no explicit augmentation",1.2,20 MW x 2h,0.0,0.0,-0.0,6.493
+"NREL all-in O&M $48, no explicit augmentation",1.2,25 MW x 2h,0.0,0.0,-0.0,4.925
+"NREL all-in O&M $48, no explicit augmentation",1.2,30 MW x 2h,0.0,0.0,-0.0,3.15
+"NREL all-in O&M $48, no explicit augmentation",1.2,40 MW x 2h,0.0,0.0,-0.0,-1.131
+"NREL all-in O&M $48, no explicit augmentation",1.2,50 MW x 2h,0.0,0.0,-0.0,-6.047
+"NREL all-in O&M $48, no explicit augmentation",1.2,5 MW x 4h,0.0,0.0,-0.0,13.394
+"NREL all-in O&M $48, no explicit augmentation",1.2,10 MW x 4h,0.0,0.0,-0.0,15.608
+"NREL all-in O&M $48, no explicit augmentation",1.2,15 MW x 4h,0.0,0.0,-0.0,16.879
+"NREL all-in O&M $48, no explicit augmentation",1.2,20 MW x 4h,0.0,0.0,-0.0,17.2
+"NREL all-in O&M $48, no explicit augmentation",1.2,25 MW x 4h,0.0,0.0,-0.0,16.883
+"NREL all-in O&M $48, no explicit augmentation",1.2,30 MW x 4h,0.0,0.0,-0.0,15.673
+"NREL all-in O&M $48, no explicit augmentation",1.2,40 MW x 4h,0.0,0.0,-0.0,12.599
+"NREL all-in O&M $48, no explicit augmentation",1.2,50 MW x 4h,0.0,0.0,-0.0,4.447
+"NREL all-in O&M $48, no explicit augmentation",1.2,5 MW x 8h,0.0,0.0,-0.0,18.349
+"NREL all-in O&M $48, no explicit augmentation",1.2,10 MW x 8h,0.0,0.0,-0.0,22.249
+"NREL all-in O&M $48, no explicit augmentation",1.2,15 MW x 8h,0.0,0.0,-0.0,23.096
+"NREL all-in O&M $48, no explicit augmentation",1.2,20 MW x 8h,0.0,0.0,-0.0,22.125
+"NREL all-in O&M $48, no explicit augmentation",1.2,25 MW x 8h,0.0,0.0,-0.0,19.75
+"NREL all-in O&M $48, no explicit augmentation",1.2,30 MW x 8h,0.0,0.0,-0.0,15.368
+"NREL all-in O&M $48, no explicit augmentation",1.2,40 MW x 8h,0.0,0.0,-0.0,-6.134
+"NREL all-in O&M $48, no explicit augmentation",1.2,50 MW x 8h,0.0,0.0,-0.0,-30.622
+"NREL all-in O&M $48, no explicit augmentation",1.3,5 MW x 2h,0.0,0.0,-0.0,44.205
+"NREL all-in O&M $48, no explicit augmentation",1.3,10 MW x 2h,0.0,0.0,-0.0,62.563
+"NREL all-in O&M $48, no explicit augmentation",1.3,15 MW x 2h,0.0,0.0,-0.0,70.216
+"NREL all-in O&M $48, no explicit augmentation",1.3,20 MW x 2h,0.0,0.0,-0.0,74.625
+"NREL all-in O&M $48, no explicit augmentation",1.3,25 MW x 2h,0.0,0.0,-0.0,75.642
+"NREL all-in O&M $48, no explicit augmentation",1.3,30 MW x 2h,0.0,0.0,-0.0,74.682
+"NREL all-in O&M $48, no explicit augmentation",1.3,40 MW x 2h,0.0,0.0,-0.0,70.379
+"NREL all-in O&M $48, no explicit augmentation",1.3,50 MW x 2h,0.0,0.0,-0.0,64.827
+"NREL all-in O&M $48, no explicit augmentation",1.3,5 MW x 4h,0.0,0.0,-0.0,66.889
+"NREL all-in O&M $48, no explicit augmentation",1.3,10 MW x 4h,0.0,0.0,-0.0,83.705
+"NREL all-in O&M $48, no explicit augmentation",1.3,15 MW x 4h,0.0,0.0,-0.0,88.372
+"NREL all-in O&M $48, no explicit augmentation",1.3,20 MW x 4h,0.0,0.0,-0.0,88.666
+"NREL all-in O&M $48, no explicit augmentation",1.3,25 MW x 4h,0.0,0.0,-0.0,87.718
+"NREL all-in O&M $48, no explicit augmentation",1.3,30 MW x 4h,0.0,0.0,-0.0,86.516
+"NREL all-in O&M $48, no explicit augmentation",1.3,40 MW x 4h,0.0,0.0,-0.0,81.156
+"NREL all-in O&M $48, no explicit augmentation",1.3,50 MW x 4h,0.0,0.0,-0.0,73.177
+"NREL all-in O&M $48, no explicit augmentation",1.3,5 MW x 8h,0.0,0.0,-0.0,85.258
+"NREL all-in O&M $48, no explicit augmentation",1.3,10 MW x 8h,0.0,0.0,-0.0,94.894
+"NREL all-in O&M $48, no explicit augmentation",1.3,15 MW x 8h,0.0,0.0,-0.0,95.125
+"NREL all-in O&M $48, no explicit augmentation",1.3,20 MW x 8h,0.0,0.0,-0.0,93.668
+"NREL all-in O&M $48, no explicit augmentation",1.3,25 MW x 8h,0.0,0.0,-0.0,91.067
+"NREL all-in O&M $48, no explicit augmentation",1.3,30 MW x 8h,0.0,0.0,-0.0,86.514
+"NREL all-in O&M $48, no explicit augmentation",1.3,40 MW x 8h,0.0,0.0,-0.0,67.84
+"NREL all-in O&M $48, no explicit augmentation",1.3,50 MW x 8h,0.0,0.0,-0.0,43.978
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,5 MW x 2h,0.029,0.31,-0.376,4.94
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,10 MW x 2h,0.028,0.616,-0.746,6.453
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,15 MW x 2h,0.028,0.917,-1.11,7.163
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,20 MW x 2h,0.028,1.21,-1.465,7.64
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,25 MW x 2h,0.028,1.503,-1.82,7.861
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,30 MW x 2h,0.027,1.789,-2.166,7.774
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,40 MW x 2h,0.027,2.347,-2.842,7.243
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,50 MW x 2h,0.027,2.879,-3.485,6.354
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,5 MW x 4h,0.028,0.608,-0.736,8.345
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,10 MW x 4h,0.028,1.204,-1.458,11.519
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,15 MW x 4h,0.027,1.784,-2.16,13.629
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,20 MW x 4h,0.027,2.348,-2.842,15.053
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,25 MW x 4h,0.027,2.879,-3.485,16.121
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,30 MW x 4h,0.026,3.403,-4.12,16.957
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,40 MW x 4h,0.025,4.327,-5.238,15.397
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,50 MW x 4h,0.02,4.362,-5.281,5.78
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,5 MW x 8h,0.024,1.047,-1.268,12.032
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,10 MW x 8h,0.022,1.903,-2.304,15.472
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,15 MW x 8h,0.02,2.656,-3.215,16.378
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,20 MW x 8h,0.02,3.415,-4.135,16.257
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,25 MW x 8h,0.019,4.145,-5.018,14.391
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,30 MW x 8h,0.017,4.326,-5.237,6.003
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,40 MW x 8h,0.012,4.3,-5.206,-14.167
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.0,50 MW x 8h,0.01,4.271,-5.171,-35.003
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,5 MW x 2h,0.029,0.31,-0.376,5.169
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,10 MW x 2h,0.028,0.617,-0.747,6.843
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,15 MW x 2h,0.028,0.919,-1.113,7.659
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,20 MW x 2h,0.028,1.215,-1.471,8.189
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,25 MW x 2h,0.028,1.505,-1.822,8.519
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,30 MW x 2h,0.028,1.799,-2.178,8.595
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,40 MW x 2h,0.027,2.359,-2.856,8.194
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,50 MW x 2h,0.027,2.905,-3.517,7.402
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,5 MW x 4h,0.028,0.609,-0.737,8.721
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,10 MW x 4h,0.028,1.207,-1.462,12.064
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,15 MW x 4h,0.028,1.792,-2.17,14.444
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,20 MW x 4h,0.027,2.363,-2.861,15.991
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,25 MW x 4h,0.027,2.905,-3.517,17.169
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,30 MW x 4h,0.026,3.425,-4.147,18.156
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,40 MW x 4h,0.026,4.485,-5.429,18.677
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,50 MW x 4h,0.022,4.818,-5.833,11.583
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,5 MW x 8h,0.024,1.058,-1.28,12.547
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,10 MW x 8h,0.022,1.942,-2.351,16.523
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,15 MW x 8h,0.021,2.696,-3.264,17.9
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,20 MW x 8h,0.02,3.451,-4.178,17.956
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,25 MW x 8h,0.019,4.222,-5.112,17.363
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,30 MW x 8h,0.018,4.744,-5.744,12.325
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,40 MW x 8h,0.014,4.74,-5.738,-7.4
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.1,50 MW x 8h,0.011,4.708,-5.7,-28.089
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,5 MW x 2h,0.029,0.31,-0.375,9.401
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,10 MW x 2h,0.028,0.617,-0.747,12.857
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,15 MW x 2h,0.028,0.921,-1.115,13.756
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,20 MW x 2h,0.028,1.218,-1.474,14.336
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,25 MW x 2h,0.028,1.51,-1.828,14.756
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,30 MW x 2h,0.028,1.804,-2.184,14.965
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,40 MW x 2h,0.027,2.371,-2.87,14.698
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,50 MW x 2h,0.027,2.914,-3.528,13.848
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,5 MW x 4h,0.028,0.608,-0.736,14.683
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,10 MW x 4h,0.028,1.21,-1.465,18.2
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,15 MW x 4h,0.028,1.799,-2.178,20.803
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,20 MW x 4h,0.027,2.365,-2.863,22.507
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,25 MW x 4h,0.027,2.911,-3.524,23.615
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,30 MW x 4h,0.026,3.425,-4.146,23.904
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,40 MW x 4h,0.026,4.449,-5.386,23.833
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,50 MW x 4h,0.024,5.149,-6.234,19.399
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,5 MW x 8h,0.025,1.065,-1.289,18.629
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,10 MW x 8h,0.023,1.971,-2.386,23.159
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,15 MW x 8h,0.021,2.739,-3.316,24.941
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,20 MW x 8h,0.02,3.484,-4.218,24.958
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,25 MW x 8h,0.019,4.214,-5.102,23.602
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,30 MW x 8h,0.019,4.9,-5.932,20.338
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,40 MW x 8h,0.015,5.139,-6.221,3.576
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.2,50 MW x 8h,0.012,5.148,-6.232,-15.666
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,5 MW x 2h,0.028,0.309,-0.374,46.155
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,10 MW x 2h,0.028,0.614,-0.743,66.474
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,15 MW x 2h,0.028,0.911,-1.103,76.104
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,20 MW x 2h,0.028,1.201,-1.454,82.504
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,25 MW x 2h,0.027,1.482,-1.795,85.534
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,30 MW x 2h,0.027,1.755,-2.125,86.603
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,40 MW x 2h,0.027,2.303,-2.788,86.357
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,50 MW x 2h,0.026,2.827,-3.422,84.915
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,5 MW x 4h,0.028,0.602,-0.729,68.192
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,10 MW x 4h,0.027,1.184,-1.433,86.355
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,15 MW x 4h,0.027,1.739,-2.105,92.43
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,20 MW x 4h,0.026,2.278,-2.758,94.165
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,25 MW x 4h,0.026,2.813,-3.406,94.667
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,30 MW x 4h,0.025,3.314,-4.012,94.992
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,40 MW x 4h,0.024,4.204,-5.089,92.931
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,50 MW x 4h,0.023,4.896,-5.928,88.689
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,5 MW x 8h,0.024,1.039,-1.258,85.595
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,10 MW x 8h,0.022,1.911,-2.313,95.937
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,15 MW x 8h,0.02,2.665,-3.226,97.134
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,20 MW x 8h,0.02,3.39,-4.104,96.709
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,25 MW x 8h,0.019,4.119,-4.987,95.129
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,30 MW x 8h,0.018,4.771,-5.776,91.768
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,40 MW x 8h,0.015,5.279,-6.391,77.238
+"slower fade (40% per 4,800 cycles, PNNL 60% DOD)",1.3,50 MW x 8h,0.012,5.315,-6.434,58.565
+add 1%/yr calendar fade,1.0,5 MW x 2h,0.046,0.496,-0.601,4.528
+add 1%/yr calendar fade,1.0,10 MW x 2h,0.045,0.987,-1.195,5.633
+add 1%/yr calendar fade,1.0,15 MW x 2h,0.045,1.472,-1.782,5.936
+add 1%/yr calendar fade,1.0,20 MW x 2h,0.045,1.946,-2.356,6.012
+add 1%/yr calendar fade,1.0,25 MW x 2h,0.045,2.422,-2.932,5.831
+add 1%/yr calendar fade,1.0,30 MW x 2h,0.044,2.888,-3.496,5.346
+add 1%/yr calendar fade,1.0,40 MW x 2h,0.044,3.802,-4.603,4.027
+add 1%/yr calendar fade,1.0,50 MW x 2h,0.043,4.683,-5.67,2.364
+add 1%/yr calendar fade,1.0,5 MW x 4h,0.045,0.977,-1.183,7.529
+add 1%/yr calendar fade,1.0,10 MW x 4h,0.045,1.94,-2.348,9.894
+add 1%/yr calendar fade,1.0,15 MW x 4h,0.044,2.881,-3.488,11.204
+add 1%/yr calendar fade,1.0,20 MW x 4h,0.044,3.803,-4.604,11.836
+add 1%/yr calendar fade,1.0,25 MW x 4h,0.043,4.683,-5.67,12.132
+add 1%/yr calendar fade,1.0,30 MW x 4h,0.043,5.555,-6.726,12.198
+add 1%/yr calendar fade,1.0,40 MW x 4h,0.041,7.145,-8.65,9.168
+add 1%/yr calendar fade,1.0,50 MW x 4h,0.035,7.623,-9.228,-1.428
+add 1%/yr calendar fade,1.0,5 MW x 8h,0.04,1.743,-2.11,10.494
+add 1%/yr calendar fade,1.0,10 MW x 8h,0.037,3.247,-3.931,12.502
+add 1%/yr calendar fade,1.0,15 MW x 8h,0.035,4.622,-5.595,12.032
+add 1%/yr calendar fade,1.0,20 MW x 8h,0.035,6.005,-7.27,10.532
+add 1%/yr calendar fade,1.0,25 MW x 8h,0.034,7.351,-8.899,7.303
+add 1%/yr calendar fade,1.0,30 MW x 8h,0.031,8.011,-9.698,-2.144
+add 1%/yr calendar fade,1.0,40 MW x 8h,0.025,8.847,-10.711,-24.219
+add 1%/yr calendar fade,1.0,50 MW x 8h,0.022,9.679,-11.718,-46.957
+add 1%/yr calendar fade,1.1,5 MW x 2h,0.046,0.496,-0.601,4.758
+add 1%/yr calendar fade,1.1,10 MW x 2h,0.046,0.988,-1.196,6.023
+add 1%/yr calendar fade,1.1,15 MW x 2h,0.045,1.475,-1.785,6.432
+add 1%/yr calendar fade,1.1,20 MW x 2h,0.045,1.953,-2.364,6.558
+add 1%/yr calendar fade,1.1,25 MW x 2h,0.045,2.424,-2.935,6.487
+add 1%/yr calendar fade,1.1,30 MW x 2h,0.045,2.9,-3.51,6.162
+add 1%/yr calendar fade,1.1,40 MW x 2h,0.044,3.817,-4.621,4.972
+add 1%/yr calendar fade,1.1,50 MW x 2h,0.043,4.716,-5.71,3.398
+add 1%/yr calendar fade,1.1,5 MW x 4h,0.045,0.978,-1.184,7.904
+add 1%/yr calendar fade,1.1,10 MW x 4h,0.045,1.943,-2.352,10.438
+add 1%/yr calendar fade,1.1,15 MW x 4h,0.044,2.892,-3.501,12.015
+add 1%/yr calendar fade,1.1,20 MW x 4h,0.044,3.822,-4.627,12.766
+add 1%/yr calendar fade,1.1,25 MW x 4h,0.043,4.716,-5.71,13.165
+add 1%/yr calendar fade,1.1,30 MW x 4h,0.043,5.584,-6.76,13.384
+add 1%/yr calendar fade,1.1,40 MW x 4h,0.042,7.342,-8.888,12.36
+add 1%/yr calendar fade,1.1,50 MW x 4h,0.038,8.193,-9.919,4.122
+add 1%/yr calendar fade,1.1,5 MW x 8h,0.04,1.756,-2.126,11.003
+add 1%/yr calendar fade,1.1,10 MW x 8h,0.038,3.295,-3.989,13.531
+add 1%/yr calendar fade,1.1,15 MW x 8h,0.036,4.672,-5.656,13.531
+add 1%/yr calendar fade,1.1,20 MW x 8h,0.035,6.05,-7.324,12.211
+add 1%/yr calendar fade,1.1,25 MW x 8h,0.034,7.448,-9.017,10.232
+add 1%/yr calendar fade,1.1,30 MW x 8h,0.033,8.534,-10.332,3.946
+add 1%/yr calendar fade,1.1,40 MW x 8h,0.027,9.397,-11.376,-17.695
+add 1%/yr calendar fade,1.1,50 MW x 8h,0.024,10.225,-12.379,-40.285
+add 1%/yr calendar fade,1.2,5 MW x 2h,0.046,0.496,-0.6,8.989
+add 1%/yr calendar fade,1.2,10 MW x 2h,0.046,0.989,-1.197,12.036
+add 1%/yr calendar fade,1.2,15 MW x 2h,0.045,1.477,-1.788,12.527
+add 1%/yr calendar fade,1.2,20 MW x 2h,0.045,1.956,-2.368,12.704
+add 1%/yr calendar fade,1.2,25 MW x 2h,0.045,2.43,-2.941,12.722
+add 1%/yr calendar fade,1.2,30 MW x 2h,0.045,2.906,-3.518,12.529
+add 1%/yr calendar fade,1.2,40 MW x 2h,0.044,3.831,-4.638,11.469
+add 1%/yr calendar fade,1.2,50 MW x 2h,0.044,4.727,-5.723,9.839
+add 1%/yr calendar fade,1.2,5 MW x 4h,0.045,0.977,-1.183,13.867
+add 1%/yr calendar fade,1.2,10 MW x 4h,0.045,1.947,-2.357,16.572
+add 1%/yr calendar fade,1.2,15 MW x 4h,0.045,2.9,-3.51,18.37
+add 1%/yr calendar fade,1.2,20 MW x 4h,0.044,3.824,-4.63,19.281
+add 1%/yr calendar fade,1.2,25 MW x 4h,0.044,4.724,-5.719,19.608
+add 1%/yr calendar fade,1.2,30 MW x 4h,0.043,5.583,-6.759,19.133
+add 1%/yr calendar fade,1.2,40 MW x 4h,0.042,7.297,-8.834,17.537
+add 1%/yr calendar fade,1.2,50 MW x 4h,0.04,8.607,-10.42,11.756
+add 1%/yr calendar fade,1.2,5 MW x 8h,0.041,1.765,-2.137,17.081
+add 1%/yr calendar fade,1.2,10 MW x 8h,0.038,3.331,-4.033,20.151
+add 1%/yr calendar fade,1.2,15 MW x 8h,0.036,4.726,-5.722,20.549
+add 1%/yr calendar fade,1.2,20 MW x 8h,0.035,6.091,-7.374,19.195
+add 1%/yr calendar fade,1.2,25 MW x 8h,0.034,7.438,-9.005,16.476
+add 1%/yr calendar fade,1.2,30 MW x 8h,0.034,8.729,-10.567,11.874
+add 1%/yr calendar fade,1.2,40 MW x 8h,0.029,9.895,-11.98,-6.94
+add 1%/yr calendar fade,1.2,50 MW x 8h,0.025,10.775,-13.045,-28.105
+add 1%/yr calendar fade,1.3,5 MW x 2h,0.046,0.495,-0.599,45.744
+add 1%/yr calendar fade,1.3,10 MW x 2h,0.045,0.984,-1.192,65.655
+add 1%/yr calendar fade,1.3,15 MW x 2h,0.045,1.464,-1.773,74.88
+add 1%/yr calendar fade,1.3,20 MW x 2h,0.045,1.935,-2.343,80.881
+add 1%/yr calendar fade,1.3,25 MW x 2h,0.044,2.396,-2.9,83.515
+add 1%/yr calendar fade,1.3,30 MW x 2h,0.044,2.845,-3.445,84.194
+add 1%/yr calendar fade,1.3,40 MW x 2h,0.043,3.747,-4.536,83.165
+add 1%/yr calendar fade,1.3,50 MW x 2h,0.043,4.618,-5.591,80.955
+add 1%/yr calendar fade,1.3,5 MW x 4h,0.045,0.97,-1.174,67.379
+add 1%/yr calendar fade,1.3,10 MW x 4h,0.044,1.914,-2.317,84.741
+add 1%/yr calendar fade,1.3,15 MW x 4h,0.043,2.824,-3.419,90.03
+add 1%/yr calendar fade,1.3,20 MW x 4h,0.043,3.716,-4.498,90.987
+add 1%/yr calendar fade,1.3,25 MW x 4h,0.042,4.602,-5.571,90.713
+add 1%/yr calendar fade,1.3,30 MW x 4h,0.042,5.445,-6.592,90.282
+add 1%/yr calendar fade,1.3,40 MW x 4h,0.04,6.991,-8.463,86.77
+add 1%/yr calendar fade,1.3,50 MW x 4h,0.038,8.29,-10.037,81.186
+add 1%/yr calendar fade,1.3,5 MW x 8h,0.04,1.733,-2.098,84.061
+add 1%/yr calendar fade,1.3,10 MW x 8h,0.038,3.257,-3.943,92.962
+add 1%/yr calendar fade,1.3,15 MW x 8h,0.036,4.633,-5.609,92.783
+add 1%/yr calendar fade,1.3,20 MW x 8h,0.034,5.973,-7.232,90.998
+add 1%/yr calendar fade,1.3,25 MW x 8h,0.034,7.319,-8.861,88.055
+add 1%/yr calendar fade,1.3,30 MW x 8h,0.033,8.568,-10.373,83.375
+add 1%/yr calendar fade,1.3,40 MW x 8h,0.029,10.071,-12.193,66.645
+add 1%/yr calendar fade,1.3,50 MW x 8h,0.025,10.984,-13.297,46.034
+top-up every 3 yr,1.0,5 MW x 2h,0.036,0.233,-0.57,4.823
+top-up every 3 yr,1.0,10 MW x 2h,0.035,0.462,-1.131,6.221
+top-up every 3 yr,1.0,15 MW x 2h,0.035,0.688,-1.684,6.818
+top-up every 3 yr,1.0,20 MW x 2h,0.035,0.907,-2.221,7.186
+top-up every 3 yr,1.0,25 MW x 2h,0.035,1.128,-2.761,7.297
+top-up every 3 yr,1.0,30 MW x 2h,0.034,1.342,-3.286,7.102
+top-up every 3 yr,1.0,40 MW x 2h,0.034,1.76,-4.31,6.362
+top-up every 3 yr,1.0,50 MW x 2h,0.033,2.159,-5.286,5.273
+top-up every 3 yr,1.0,5 MW x 4h,0.035,0.456,-1.116,8.117
+top-up every 3 yr,1.0,10 MW x 4h,0.035,0.903,-2.212,11.067
+top-up every 3 yr,1.0,15 MW x 4h,0.034,1.338,-3.275,12.959
+top-up every 3 yr,1.0,20 MW x 4h,0.034,1.761,-4.311,14.171
+top-up every 3 yr,1.0,25 MW x 4h,0.033,2.159,-5.286,15.04
+top-up every 3 yr,1.0,30 MW x 4h,0.033,2.552,-6.248,15.68
+top-up every 3 yr,1.0,40 MW x 4h,0.031,3.245,-7.945,13.772
+top-up every 3 yr,1.0,50 MW x 4h,0.025,3.272,-8.009,4.142
+top-up every 3 yr,1.0,5 MW x 8h,0.03,0.785,-1.923,11.639
+top-up every 3 yr,1.0,10 MW x 8h,0.027,1.427,-3.494,14.758
+top-up every 3 yr,1.0,15 MW x 8h,0.025,1.992,-4.876,15.381
+top-up every 3 yr,1.0,20 MW x 8h,0.025,2.562,-6.271,14.975
+top-up every 3 yr,1.0,25 MW x 8h,0.024,3.108,-7.61,12.835
+top-up every 3 yr,1.0,30 MW x 8h,0.021,3.244,-7.942,4.379
+top-up every 3 yr,1.0,40 MW x 8h,0.015,3.225,-7.896,-15.782
+top-up every 3 yr,1.0,50 MW x 8h,0.012,3.203,-7.842,-36.606
+top-up every 3 yr,1.1,5 MW x 2h,0.036,0.233,-0.57,5.053
+top-up every 3 yr,1.1,10 MW x 2h,0.036,0.463,-1.132,6.612
+top-up every 3 yr,1.1,15 MW x 2h,0.035,0.69,-1.688,7.314
+top-up every 3 yr,1.1,20 MW x 2h,0.035,0.911,-2.231,7.733
+top-up every 3 yr,1.1,25 MW x 2h,0.035,1.129,-2.764,7.953
+top-up every 3 yr,1.1,30 MW x 2h,0.035,1.349,-3.303,7.92
+top-up every 3 yr,1.1,40 MW x 2h,0.034,1.769,-4.331,7.309
+top-up every 3 yr,1.1,50 MW x 2h,0.033,2.179,-5.334,6.312
+top-up every 3 yr,1.1,5 MW x 4h,0.035,0.456,-1.118,8.492
+top-up every 3 yr,1.1,10 MW x 4h,0.035,0.905,-2.217,11.611
+top-up every 3 yr,1.1,15 MW x 4h,0.034,1.344,-3.291,13.771
+top-up every 3 yr,1.1,20 MW x 4h,0.034,1.772,-4.339,15.104
+top-up every 3 yr,1.1,25 MW x 4h,0.033,2.179,-5.334,16.078
+top-up every 3 yr,1.1,30 MW x 4h,0.033,2.569,-6.289,16.87
+top-up every 3 yr,1.1,40 MW x 4h,0.032,3.364,-8.234,16.993
+top-up every 3 yr,1.1,50 MW x 4h,0.028,3.614,-8.847,9.773
+top-up every 3 yr,1.1,5 MW x 8h,0.03,0.793,-1.942,12.15
+top-up every 3 yr,1.1,10 MW x 8h,0.028,1.456,-3.565,15.794
+top-up every 3 yr,1.1,15 MW x 8h,0.026,2.022,-4.95,16.888
+top-up every 3 yr,1.1,20 MW x 8h,0.025,2.588,-6.336,16.66
+top-up every 3 yr,1.1,25 MW x 8h,0.024,3.167,-7.753,15.778
+top-up every 3 yr,1.1,30 MW x 8h,0.023,3.558,-8.711,10.543
+top-up every 3 yr,1.1,40 MW x 8h,0.017,3.555,-8.703,-9.18
+top-up every 3 yr,1.1,50 MW x 8h,0.014,3.531,-8.644,-29.857
+top-up every 3 yr,1.2,5 MW x 2h,0.036,0.232,-0.569,9.284
+top-up every 3 yr,1.2,10 MW x 2h,0.036,0.463,-1.133,12.625
+top-up every 3 yr,1.2,15 MW x 2h,0.035,0.691,-1.691,13.41
+top-up every 3 yr,1.2,20 MW x 2h,0.035,0.913,-2.236,13.879
+top-up every 3 yr,1.2,25 MW x 2h,0.035,1.132,-2.772,14.189
+top-up every 3 yr,1.2,30 MW x 2h,0.035,1.353,-3.312,14.288
+top-up every 3 yr,1.2,40 MW x 2h,0.034,1.778,-4.353,13.807
+top-up every 3 yr,1.2,50 MW x 2h,0.034,2.185,-5.35,12.754
+top-up every 3 yr,1.2,5 MW x 4h,0.035,0.456,-1.117,14.454
+top-up every 3 yr,1.2,10 MW x 4h,0.035,0.908,-2.222,17.746
+top-up every 3 yr,1.2,15 MW x 4h,0.035,1.349,-3.303,20.128
+top-up every 3 yr,1.2,20 MW x 4h,0.034,1.774,-4.342,21.619
+top-up every 3 yr,1.2,25 MW x 4h,0.034,2.183,-5.345,22.522
+top-up every 3 yr,1.2,30 MW x 4h,0.033,2.568,-6.288,22.618
+top-up every 3 yr,1.2,40 MW x 4h,0.032,3.337,-8.168,22.163
+top-up every 3 yr,1.2,50 MW x 4h,0.03,3.862,-9.455,17.466
+top-up every 3 yr,1.2,5 MW x 8h,0.031,0.799,-1.955,18.23
+top-up every 3 yr,1.2,10 MW x 8h,0.028,1.478,-3.619,22.419
+top-up every 3 yr,1.2,15 MW x 8h,0.026,2.054,-5.03,23.913
+top-up every 3 yr,1.2,20 MW x 8h,0.025,2.613,-6.397,23.65
+top-up every 3 yr,1.2,25 MW x 8h,0.024,3.161,-7.738,22.02
+top-up every 3 yr,1.2,30 MW x 8h,0.024,3.675,-8.997,18.499
+top-up every 3 yr,1.2,40 MW x 8h,0.019,3.854,-9.435,1.646
+top-up every 3 yr,1.2,50 MW x 8h,0.015,3.861,-9.452,-17.599
+top-up every 3 yr,1.3,5 MW x 2h,0.036,0.232,-0.568,46.039
+top-up every 3 yr,1.3,10 MW x 2h,0.035,0.46,-1.127,66.243
+top-up every 3 yr,1.3,15 MW x 2h,0.035,0.683,-1.673,75.761
+top-up every 3 yr,1.3,20 MW x 2h,0.035,0.901,-2.205,82.053
+top-up every 3 yr,1.3,25 MW x 2h,0.034,1.112,-2.722,84.977
+top-up every 3 yr,1.3,30 MW x 2h,0.034,1.317,-3.223,85.944
+top-up every 3 yr,1.3,40 MW x 2h,0.033,1.727,-4.228,85.492
+top-up every 3 yr,1.3,50 MW x 2h,0.033,2.12,-5.19,83.854
+top-up every 3 yr,1.3,5 MW x 4h,0.035,0.452,-1.105,67.966
+top-up every 3 yr,1.3,10 MW x 4h,0.034,0.888,-2.174,85.911
+top-up every 3 yr,1.3,15 MW x 4h,0.033,1.304,-3.192,91.777
+top-up every 3 yr,1.3,20 MW x 4h,0.033,1.709,-4.183,93.31
+top-up every 3 yr,1.3,25 MW x 4h,0.032,2.11,-5.165,93.61
+top-up every 3 yr,1.3,30 MW x 4h,0.032,2.486,-6.085,93.747
+top-up every 3 yr,1.3,40 MW x 4h,0.03,3.153,-7.719,91.353
+top-up every 3 yr,1.3,50 MW x 4h,0.028,3.672,-8.99,86.851
+top-up every 3 yr,1.3,5 MW x 8h,0.03,0.779,-1.908,85.205
+top-up every 3 yr,1.3,10 MW x 8h,0.028,1.433,-3.509,95.219
+top-up every 3 yr,1.3,15 MW x 8h,0.026,1.999,-4.893,96.134
+top-up every 3 yr,1.3,20 MW x 8h,0.024,2.542,-6.224,95.436
+top-up every 3 yr,1.3,25 MW x 8h,0.024,3.09,-7.564,93.582
+top-up every 3 yr,1.3,30 MW x 8h,0.023,3.578,-8.76,89.977
+top-up every 3 yr,1.3,40 MW x 8h,0.019,3.959,-9.693,75.256
+top-up every 3 yr,1.3,50 MW x 8h,0.015,3.986,-9.759,56.57
+top-up every 7 yr,1.0,5 MW x 2h,0.036,0.543,-0.368,4.715
+top-up every 7 yr,1.0,10 MW x 2h,0.035,1.078,-0.731,6.006
+top-up every 7 yr,1.0,15 MW x 2h,0.035,1.605,-1.087,6.498
+top-up every 7 yr,1.0,20 MW x 2h,0.035,2.117,-1.435,6.763
+top-up every 7 yr,1.0,25 MW x 2h,0.035,2.631,-1.783,6.771
+top-up every 7 yr,1.0,30 MW x 2h,0.034,3.131,-2.122,6.477
+top-up every 7 yr,1.0,40 MW x 2h,0.034,4.108,-2.783,5.541
+top-up every 7 yr,1.0,50 MW x 2h,0.033,5.038,-3.414,4.267
+top-up every 7 yr,1.0,5 MW x 4h,0.035,1.064,-0.721,7.904
+top-up every 7 yr,1.0,10 MW x 4h,0.035,2.108,-1.428,10.645
+top-up every 7 yr,1.0,15 MW x 4h,0.034,3.122,-2.115,12.336
+top-up every 7 yr,1.0,20 MW x 4h,0.034,4.109,-2.784,13.35
+top-up every 7 yr,1.0,25 MW x 4h,0.033,5.038,-3.414,14.034
+top-up every 7 yr,1.0,30 MW x 4h,0.033,5.955,-4.035,14.49
+top-up every 7 yr,1.0,40 MW x 4h,0.031,7.572,-5.131,12.259
+top-up every 7 yr,1.0,50 MW x 4h,0.025,7.634,-5.172,2.617
+top-up every 7 yr,1.0,5 MW x 8h,0.03,1.832,-1.242,11.273
+top-up every 7 yr,1.0,10 MW x 8h,0.027,3.33,-2.257,14.092
+top-up every 7 yr,1.0,15 MW x 8h,0.025,4.647,-3.149,14.452
+top-up every 7 yr,1.0,20 MW x 8h,0.025,5.977,-4.05,13.78
+top-up every 7 yr,1.0,25 MW x 8h,0.024,7.253,-4.914,11.385
+top-up every 7 yr,1.0,30 MW x 8h,0.021,7.57,-5.129,2.867
+top-up every 7 yr,1.0,40 MW x 8h,0.015,7.525,-5.099,-17.285
+top-up every 7 yr,1.0,50 MW x 8h,0.012,7.474,-5.064,-38.1
+top-up every 7 yr,1.1,5 MW x 2h,0.036,0.543,-0.368,4.944
+top-up every 7 yr,1.1,10 MW x 2h,0.036,1.079,-0.731,6.396
+top-up every 7 yr,1.1,15 MW x 2h,0.035,1.609,-1.09,6.993
+top-up every 7 yr,1.1,20 MW x 2h,0.035,2.126,-1.441,7.308
+top-up every 7 yr,1.1,25 MW x 2h,0.035,2.634,-1.785,7.427
+top-up every 7 yr,1.1,30 MW x 2h,0.035,3.148,-2.133,7.291
+top-up every 7 yr,1.1,40 MW x 2h,0.034,4.128,-2.797,6.484
+top-up every 7 yr,1.1,50 MW x 2h,0.033,5.084,-3.445,5.296
+top-up every 7 yr,1.1,5 MW x 4h,0.035,1.065,-0.722,8.279
+top-up every 7 yr,1.1,10 MW x 4h,0.035,2.113,-1.432,11.189
+top-up every 7 yr,1.1,15 MW x 4h,0.034,3.137,-2.125,13.145
+top-up every 7 yr,1.1,20 MW x 4h,0.034,4.136,-2.802,14.277
+top-up every 7 yr,1.1,25 MW x 4h,0.033,5.084,-3.445,15.062
+top-up every 7 yr,1.1,30 MW x 4h,0.033,5.994,-4.062,15.672
+top-up every 7 yr,1.1,40 MW x 4h,0.032,7.848,-5.318,15.425
+top-up every 7 yr,1.1,50 MW x 4h,0.028,8.432,-5.714,8.089
+top-up every 7 yr,1.1,5 MW x 8h,0.03,1.851,-1.254,11.78
+top-up every 7 yr,1.1,10 MW x 8h,0.028,3.398,-2.302,15.115
+top-up every 7 yr,1.1,15 MW x 8h,0.026,4.718,-3.197,15.945
+top-up every 7 yr,1.1,20 MW x 8h,0.025,6.039,-4.092,15.454
+top-up every 7 yr,1.1,25 MW x 8h,0.024,7.389,-5.007,14.301
+top-up every 7 yr,1.1,30 MW x 8h,0.023,8.302,-5.626,8.884
+top-up every 7 yr,1.1,40 MW x 8h,0.017,8.295,-5.621,-10.837
+top-up every 7 yr,1.1,50 MW x 8h,0.014,8.239,-5.582,-31.503
+top-up every 7 yr,1.2,5 MW x 2h,0.036,0.542,-0.368,9.176
+top-up every 7 yr,1.2,10 MW x 2h,0.036,1.08,-0.732,12.409
+top-up every 7 yr,1.2,15 MW x 2h,0.035,1.612,-1.092,13.088
+top-up every 7 yr,1.2,20 MW x 2h,0.035,2.131,-1.444,13.453
+top-up every 7 yr,1.2,25 MW x 2h,0.035,2.642,-1.79,13.661
+top-up every 7 yr,1.2,30 MW x 2h,0.035,3.156,-2.139,13.657
+top-up every 7 yr,1.2,40 MW x 2h,0.034,4.149,-2.811,12.978
+top-up every 7 yr,1.2,50 MW x 2h,0.034,5.099,-3.455,11.735
+top-up every 7 yr,1.2,5 MW x 4h,0.035,1.064,-0.721,14.242
+top-up every 7 yr,1.2,10 MW x 4h,0.035,2.118,-1.435,17.323
+top-up every 7 yr,1.2,15 MW x 4h,0.035,3.148,-2.133,19.499
+top-up every 7 yr,1.2,20 MW x 4h,0.034,4.138,-2.804,20.792
+top-up every 7 yr,1.2,25 MW x 4h,0.034,5.094,-3.452,21.504
+top-up every 7 yr,1.2,30 MW x 4h,0.033,5.993,-4.061,21.42
+top-up every 7 yr,1.2,40 MW x 4h,0.032,7.785,-5.275,20.607
+top-up every 7 yr,1.2,50 MW x 4h,0.03,9.012,-6.106,15.665
+top-up every 7 yr,1.2,5 MW x 8h,0.031,1.863,-1.262,17.857
+top-up every 7 yr,1.2,10 MW x 8h,0.028,3.449,-2.337,21.73
+top-up every 7 yr,1.2,15 MW x 8h,0.026,4.794,-3.248,22.955
+top-up every 7 yr,1.2,20 MW x 8h,0.025,6.097,-4.131,22.432
+top-up every 7 yr,1.2,25 MW x 8h,0.024,7.375,-4.997,20.546
+top-up every 7 yr,1.2,30 MW x 8h,0.024,8.575,-5.81,16.785
+top-up every 7 yr,1.2,40 MW x 8h,0.019,8.992,-6.093,-0.15
+top-up every 7 yr,1.2,50 MW x 8h,0.015,9.009,-6.104,-19.399
+top-up every 7 yr,1.3,5 MW x 2h,0.036,0.541,-0.367,45.931
+top-up every 7 yr,1.3,10 MW x 2h,0.035,1.074,-0.728,66.028
+top-up every 7 yr,1.3,15 MW x 2h,0.035,1.594,-1.08,75.443
+top-up every 7 yr,1.3,20 MW x 2h,0.035,2.102,-1.424,81.633
+top-up every 7 yr,1.3,25 MW x 2h,0.034,2.594,-1.758,84.459
+top-up every 7 yr,1.3,30 MW x 2h,0.034,3.072,-2.081,85.33
+top-up every 7 yr,1.3,40 MW x 2h,0.033,4.03,-2.731,84.687
+top-up every 7 yr,1.3,50 MW x 2h,0.033,4.946,-3.352,82.866
+top-up every 7 yr,1.3,5 MW x 4h,0.035,1.054,-0.714,67.755
+top-up every 7 yr,1.3,10 MW x 4h,0.034,2.072,-1.404,85.497
+top-up every 7 yr,1.3,15 MW x 4h,0.033,3.043,-2.062,91.169
+top-up every 7 yr,1.3,20 MW x 4h,0.033,3.987,-2.701,92.513
+top-up every 7 yr,1.3,25 MW x 4h,0.032,4.923,-3.336,92.627
+top-up every 7 yr,1.3,30 MW x 4h,0.032,5.8,-3.93,92.588
+top-up every 7 yr,1.3,40 MW x 4h,0.03,7.357,-4.985,89.883
+top-up every 7 yr,1.3,50 MW x 4h,0.028,8.568,-5.806,85.139
+top-up every 7 yr,1.3,5 MW x 8h,0.03,1.818,-1.232,84.841
+top-up every 7 yr,1.3,10 MW x 8h,0.028,3.344,-2.266,94.551
+top-up every 7 yr,1.3,15 MW x 8h,0.026,4.664,-3.16,95.202
+top-up every 7 yr,1.3,20 MW x 8h,0.024,5.932,-4.02,94.251
+top-up every 7 yr,1.3,25 MW x 8h,0.024,7.209,-4.885,92.142
+top-up every 7 yr,1.3,30 MW x 8h,0.023,8.349,-5.657,88.309
+top-up every 7 yr,1.3,40 MW x 8h,0.019,9.239,-6.26,73.41
+top-up every 7 yr,1.3,50 MW x 8h,0.015,9.301,-6.302,54.711
+top-ups at full energy $/kWh (not DC block only),1.0,5 MW x 2h,0.036,0.388,-0.539,4.699
+top-ups at full energy $/kWh (not DC block only),1.0,10 MW x 2h,0.035,0.77,-1.07,5.975
+top-ups at full energy $/kWh (not DC block only),1.0,15 MW x 2h,0.035,1.146,-1.593,6.451
+top-ups at full energy $/kWh (not DC block only),1.0,20 MW x 2h,0.035,1.512,-2.101,6.701
+top-ups at full energy $/kWh (not DC block only),1.0,25 MW x 2h,0.035,1.879,-2.611,6.694
+top-ups at full energy $/kWh (not DC block only),1.0,30 MW x 2h,0.034,2.237,-3.108,6.386
+top-ups at full energy $/kWh (not DC block only),1.0,40 MW x 2h,0.034,2.934,-4.076,5.422
+top-ups at full energy $/kWh (not DC block only),1.0,50 MW x 2h,0.033,3.598,-5.0,4.12
+top-ups at full energy $/kWh (not DC block only),1.0,5 MW x 4h,0.035,0.76,-1.056,7.873
+top-ups at full energy $/kWh (not DC block only),1.0,10 MW x 4h,0.035,1.506,-2.092,10.584
+top-ups at full energy $/kWh (not DC block only),1.0,15 MW x 4h,0.034,2.23,-3.098,12.245
+top-ups at full energy $/kWh (not DC block only),1.0,20 MW x 4h,0.034,2.935,-4.078,13.231
+top-ups at full energy $/kWh (not DC block only),1.0,25 MW x 4h,0.033,3.598,-5.0,13.887
+top-ups at full energy $/kWh (not DC block only),1.0,30 MW x 4h,0.033,4.253,-5.91,14.316
+top-ups at full energy $/kWh (not DC block only),1.0,40 MW x 4h,0.031,5.409,-7.515,12.039
+top-ups at full energy $/kWh (not DC block only),1.0,50 MW x 4h,0.025,5.453,-7.576,2.395
+top-ups at full energy $/kWh (not DC block only),1.0,5 MW x 8h,0.03,1.309,-1.819,11.219
+top-ups at full energy $/kWh (not DC block only),1.0,10 MW x 8h,0.027,2.379,-3.305,13.995
+top-ups at full energy $/kWh (not DC block only),1.0,15 MW x 8h,0.025,3.32,-4.612,14.317
+top-ups at full energy $/kWh (not DC block only),1.0,20 MW x 8h,0.025,4.269,-5.932,13.606
+top-ups at full energy $/kWh (not DC block only),1.0,25 MW x 8h,0.024,5.181,-7.198,11.174
+top-ups at full energy $/kWh (not DC block only),1.0,30 MW x 8h,0.021,5.407,-7.512,2.647
+top-ups at full energy $/kWh (not DC block only),1.0,40 MW x 8h,0.015,5.375,-7.468,-17.504
+top-ups at full energy $/kWh (not DC block only),1.0,50 MW x 8h,0.012,5.339,-7.417,-38.317
+top-ups at full energy $/kWh (not DC block only),1.1,5 MW x 2h,0.036,0.388,-0.539,4.928
+top-ups at full energy $/kWh (not DC block only),1.1,10 MW x 2h,0.036,0.771,-1.071,6.365
+top-ups at full energy $/kWh (not DC block only),1.1,15 MW x 2h,0.035,1.149,-1.597,6.946
+top-ups at full energy $/kWh (not DC block only),1.1,20 MW x 2h,0.035,1.519,-2.11,7.246
+top-ups at full energy $/kWh (not DC block only),1.1,25 MW x 2h,0.035,1.882,-2.614,7.35
+top-ups at full energy $/kWh (not DC block only),1.1,30 MW x 2h,0.035,2.249,-3.124,7.199
+top-ups at full energy $/kWh (not DC block only),1.1,40 MW x 2h,0.034,2.949,-4.097,6.364
+top-ups at full energy $/kWh (not DC block only),1.1,50 MW x 2h,0.033,3.631,-5.045,5.148
+top-ups at full energy $/kWh (not DC block only),1.1,5 MW x 4h,0.035,0.761,-1.057,8.248
+top-ups at full energy $/kWh (not DC block only),1.1,10 MW x 4h,0.035,1.509,-2.097,11.127
+top-ups at full energy $/kWh (not DC block only),1.1,15 MW x 4h,0.034,2.241,-3.113,13.053
+top-ups at full energy $/kWh (not DC block only),1.1,20 MW x 4h,0.034,2.954,-4.104,14.157
+top-ups at full energy $/kWh (not DC block only),1.1,25 MW x 4h,0.033,3.631,-5.045,14.915
+top-ups at full energy $/kWh (not DC block only),1.1,30 MW x 4h,0.033,4.282,-5.949,15.498
+top-ups at full energy $/kWh (not DC block only),1.1,40 MW x 4h,0.032,5.606,-7.789,15.196
+top-ups at full energy $/kWh (not DC block only),1.1,50 MW x 4h,0.028,6.023,-8.368,7.843
+top-ups at full energy $/kWh (not DC block only),1.1,5 MW x 8h,0.03,1.322,-1.837,11.726
+top-ups at full energy $/kWh (not DC block only),1.1,10 MW x 8h,0.028,2.427,-3.372,15.016
+top-ups at full energy $/kWh (not DC block only),1.1,15 MW x 8h,0.026,3.37,-4.682,15.807
+top-ups at full energy $/kWh (not DC block only),1.1,20 MW x 8h,0.025,4.314,-5.993,15.278
+top-ups at full energy $/kWh (not DC block only),1.1,25 MW x 8h,0.024,5.278,-7.333,14.086
+top-ups at full energy $/kWh (not DC block only),1.1,30 MW x 8h,0.023,5.93,-8.239,8.643
+top-ups at full energy $/kWh (not DC block only),1.1,40 MW x 8h,0.017,5.925,-8.232,-11.079
+top-ups at full energy $/kWh (not DC block only),1.1,50 MW x 8h,0.014,5.885,-8.176,-31.743
+top-ups at full energy $/kWh (not DC block only),1.2,5 MW x 2h,0.036,0.387,-0.538,9.16
+top-ups at full energy $/kWh (not DC block only),1.2,10 MW x 2h,0.036,0.772,-1.072,12.378
+top-ups at full energy $/kWh (not DC block only),1.2,15 MW x 2h,0.035,1.151,-1.6,13.041
+top-ups at full energy $/kWh (not DC block only),1.2,20 MW x 2h,0.035,1.522,-2.114,13.391
+top-ups at full energy $/kWh (not DC block only),1.2,25 MW x 2h,0.035,1.887,-2.622,13.584
+top-ups at full energy $/kWh (not DC block only),1.2,30 MW x 2h,0.035,2.255,-3.132,13.565
+top-ups at full energy $/kWh (not DC block only),1.2,40 MW x 2h,0.034,2.963,-4.117,12.858
+top-ups at full energy $/kWh (not DC block only),1.2,50 MW x 2h,0.034,3.642,-5.06,11.587
+top-ups at full energy $/kWh (not DC block only),1.2,5 MW x 4h,0.035,0.76,-1.056,14.211
+top-ups at full energy $/kWh (not DC block only),1.2,10 MW x 4h,0.035,1.513,-2.102,17.261
+top-ups at full energy $/kWh (not DC block only),1.2,15 MW x 4h,0.035,2.249,-3.124,19.407
+top-ups at full energy $/kWh (not DC block only),1.2,20 MW x 4h,0.034,2.956,-4.107,20.672
+top-ups at full energy $/kWh (not DC block only),1.2,25 MW x 4h,0.034,3.639,-5.056,21.356
+top-ups at full energy $/kWh (not DC block only),1.2,30 MW x 4h,0.033,4.281,-5.948,21.246
+top-ups at full energy $/kWh (not DC block only),1.2,40 MW x 4h,0.032,5.561,-7.726,20.381
+top-ups at full energy $/kWh (not DC block only),1.2,50 MW x 4h,0.03,6.437,-8.943,15.403
+top-ups at full energy $/kWh (not DC block only),1.2,5 MW x 8h,0.031,1.331,-1.849,17.803
+top-ups at full energy $/kWh (not DC block only),1.2,10 MW x 8h,0.028,2.463,-3.423,21.63
+top-ups at full energy $/kWh (not DC block only),1.2,15 MW x 8h,0.026,3.424,-4.757,22.816
+top-ups at full energy $/kWh (not DC block only),1.2,20 MW x 8h,0.025,4.355,-6.05,22.255
+top-ups at full energy $/kWh (not DC block only),1.2,25 MW x 8h,0.024,5.268,-7.319,20.331
+top-ups at full energy $/kWh (not DC block only),1.2,30 MW x 8h,0.024,6.125,-8.509,16.536
+top-ups at full energy $/kWh (not DC block only),1.2,40 MW x 8h,0.019,6.423,-8.924,-0.412
+top-ups at full energy $/kWh (not DC block only),1.2,50 MW x 8h,0.015,6.435,-8.941,-19.661
+top-ups at full energy $/kWh (not DC block only),1.3,5 MW x 2h,0.036,0.386,-0.537,45.915
+top-ups at full energy $/kWh (not DC block only),1.3,10 MW x 2h,0.035,0.767,-1.066,65.997
+top-ups at full energy $/kWh (not DC block only),1.3,15 MW x 2h,0.035,1.139,-1.582,75.397
+top-ups at full energy $/kWh (not DC block only),1.3,20 MW x 2h,0.035,1.501,-2.086,81.572
+top-ups at full energy $/kWh (not DC block only),1.3,25 MW x 2h,0.034,1.853,-2.575,84.383
+top-ups at full energy $/kWh (not DC block only),1.3,30 MW x 2h,0.034,2.194,-3.049,85.241
+top-ups at full energy $/kWh (not DC block only),1.3,40 MW x 2h,0.033,2.879,-3.999,84.57
+top-ups at full energy $/kWh (not DC block only),1.3,50 MW x 2h,0.033,3.533,-4.909,82.722
+top-ups at full energy $/kWh (not DC block only),1.3,5 MW x 4h,0.035,0.753,-1.046,67.724
+top-ups at full energy $/kWh (not DC block only),1.3,10 MW x 4h,0.034,1.48,-2.056,85.436
+top-ups at full energy $/kWh (not DC block only),1.3,15 MW x 4h,0.033,2.173,-3.019,91.081
+top-ups at full energy $/kWh (not DC block only),1.3,20 MW x 4h,0.033,2.848,-3.956,92.397
+top-ups at full energy $/kWh (not DC block only),1.3,25 MW x 4h,0.032,3.517,-4.886,92.483
+top-ups at full energy $/kWh (not DC block only),1.3,30 MW x 4h,0.032,4.143,-5.756,92.42
+top-ups at full energy $/kWh (not DC block only),1.3,40 MW x 4h,0.03,5.255,-7.301,89.669
+top-ups at full energy $/kWh (not DC block only),1.3,50 MW x 4h,0.028,6.12,-8.503,84.89
+top-ups at full energy $/kWh (not DC block only),1.3,5 MW x 8h,0.03,1.299,-1.804,84.788
+top-ups at full energy $/kWh (not DC block only),1.3,10 MW x 8h,0.028,2.389,-3.319,94.454
+top-ups at full energy $/kWh (not DC block only),1.3,15 MW x 8h,0.026,3.331,-4.628,95.066
+top-ups at full energy $/kWh (not DC block only),1.3,20 MW x 8h,0.024,4.237,-5.887,94.078
+top-ups at full energy $/kWh (not DC block only),1.3,25 MW x 8h,0.024,5.149,-7.154,91.932
+top-ups at full energy $/kWh (not DC block only),1.3,30 MW x 8h,0.023,5.964,-8.286,88.066
+top-ups at full energy $/kWh (not DC block only),1.3,40 MW x 8h,0.019,6.599,-9.169,73.141
+top-ups at full energy $/kWh (not DC block only),1.3,50 MW x 8h,0.015,6.644,-9.23,54.441
+top-up $/kWh flat in real terms (no NREL decline),1.0,5 MW x 2h,0.036,0.388,-0.565,4.672
+top-up $/kWh flat in real terms (no NREL decline),1.0,10 MW x 2h,0.035,0.77,-1.123,5.922
+top-up $/kWh flat in real terms (no NREL decline),1.0,15 MW x 2h,0.035,1.146,-1.67,6.373
+top-up $/kWh flat in real terms (no NREL decline),1.0,20 MW x 2h,0.035,1.512,-2.204,6.599
+top-up $/kWh flat in real terms (no NREL decline),1.0,25 MW x 2h,0.035,1.879,-2.739,6.567
+top-up $/kWh flat in real terms (no NREL decline),1.0,30 MW x 2h,0.034,2.237,-3.259,6.234
+top-up $/kWh flat in real terms (no NREL decline),1.0,40 MW x 2h,0.034,2.934,-4.276,5.222
+top-up $/kWh flat in real terms (no NREL decline),1.0,50 MW x 2h,0.033,3.598,-5.244,3.876
+top-up $/kWh flat in real terms (no NREL decline),1.0,5 MW x 4h,0.035,0.76,-1.108,7.822
+top-up $/kWh flat in real terms (no NREL decline),1.0,10 MW x 4h,0.035,1.506,-2.194,10.482
+top-up $/kWh flat in real terms (no NREL decline),1.0,15 MW x 4h,0.034,2.23,-3.249,12.093
+top-up $/kWh flat in real terms (no NREL decline),1.0,20 MW x 4h,0.034,2.935,-4.277,13.032
+top-up $/kWh flat in real terms (no NREL decline),1.0,25 MW x 4h,0.033,3.598,-5.244,13.643
+top-up $/kWh flat in real terms (no NREL decline),1.0,30 MW x 4h,0.033,4.253,-6.198,14.028
+top-up $/kWh flat in real terms (no NREL decline),1.0,40 MW x 4h,0.031,5.409,-7.882,11.672
+top-up $/kWh flat in real terms (no NREL decline),1.0,50 MW x 4h,0.025,5.453,-7.946,2.025
+top-up $/kWh flat in real terms (no NREL decline),1.0,5 MW x 8h,0.03,1.309,-1.907,11.13
+top-up $/kWh flat in real terms (no NREL decline),1.0,10 MW x 8h,0.027,2.379,-3.466,13.834
+top-up $/kWh flat in real terms (no NREL decline),1.0,15 MW x 8h,0.025,3.32,-4.837,14.092
+top-up $/kWh flat in real terms (no NREL decline),1.0,20 MW x 8h,0.025,4.269,-6.221,13.317
+top-up $/kWh flat in real terms (no NREL decline),1.0,25 MW x 8h,0.024,5.181,-7.549,10.823
+top-up $/kWh flat in real terms (no NREL decline),1.0,30 MW x 8h,0.021,5.407,-7.879,2.28
+top-up $/kWh flat in real terms (no NREL decline),1.0,40 MW x 8h,0.015,5.375,-7.833,-17.869
+top-up $/kWh flat in real terms (no NREL decline),1.0,50 MW x 8h,0.012,5.339,-7.78,-38.68
+top-up $/kWh flat in real terms (no NREL decline),1.1,5 MW x 2h,0.036,0.388,-0.565,4.902
+top-up $/kWh flat in real terms (no NREL decline),1.1,10 MW x 2h,0.036,0.771,-1.123,6.312
+top-up $/kWh flat in real terms (no NREL decline),1.1,15 MW x 2h,0.035,1.149,-1.675,6.868
+top-up $/kWh flat in real terms (no NREL decline),1.1,20 MW x 2h,0.035,1.519,-2.213,7.143
+top-up $/kWh flat in real terms (no NREL decline),1.1,25 MW x 2h,0.035,1.882,-2.742,7.223
+top-up $/kWh flat in real terms (no NREL decline),1.1,30 MW x 2h,0.035,2.249,-3.277,7.047
+top-up $/kWh flat in real terms (no NREL decline),1.1,40 MW x 2h,0.034,2.949,-4.297,6.164
+top-up $/kWh flat in real terms (no NREL decline),1.1,50 MW x 2h,0.033,3.631,-5.292,4.901
+top-up $/kWh flat in real terms (no NREL decline),1.1,5 MW x 4h,0.035,0.761,-1.109,8.197
+top-up $/kWh flat in real terms (no NREL decline),1.1,10 MW x 4h,0.035,1.509,-2.199,11.025
+top-up $/kWh flat in real terms (no NREL decline),1.1,15 MW x 4h,0.034,2.241,-3.265,12.901
+top-up $/kWh flat in real terms (no NREL decline),1.1,20 MW x 4h,0.034,2.954,-4.305,13.956
+top-up $/kWh flat in real terms (no NREL decline),1.1,25 MW x 4h,0.033,3.631,-5.291,14.668
+top-up $/kWh flat in real terms (no NREL decline),1.1,30 MW x 4h,0.033,4.282,-6.24,15.207
+top-up $/kWh flat in real terms (no NREL decline),1.1,40 MW x 4h,0.032,5.606,-8.169,14.816
+top-up $/kWh flat in real terms (no NREL decline),1.1,50 MW x 4h,0.028,6.023,-8.777,7.434
+top-up $/kWh flat in real terms (no NREL decline),1.1,5 MW x 8h,0.03,1.322,-1.926,11.636
+top-up $/kWh flat in real terms (no NREL decline),1.1,10 MW x 8h,0.028,2.427,-3.537,14.851
+top-up $/kWh flat in real terms (no NREL decline),1.1,15 MW x 8h,0.026,3.37,-4.911,15.579
+top-up $/kWh flat in real terms (no NREL decline),1.1,20 MW x 8h,0.025,4.314,-6.286,14.985
+top-up $/kWh flat in real terms (no NREL decline),1.1,25 MW x 8h,0.024,5.278,-7.691,13.728
+top-up $/kWh flat in real terms (no NREL decline),1.1,30 MW x 8h,0.023,5.93,-8.642,8.24
+top-up $/kWh flat in real terms (no NREL decline),1.1,40 MW x 8h,0.017,5.925,-8.634,-11.481
+top-up $/kWh flat in real terms (no NREL decline),1.1,50 MW x 8h,0.014,5.885,-8.575,-32.142
+top-up $/kWh flat in real terms (no NREL decline),1.2,5 MW x 2h,0.036,0.387,-0.565,9.134
+top-up $/kWh flat in real terms (no NREL decline),1.2,10 MW x 2h,0.036,0.772,-1.124,12.325
+top-up $/kWh flat in real terms (no NREL decline),1.2,15 MW x 2h,0.035,1.151,-1.678,12.963
+top-up $/kWh flat in real terms (no NREL decline),1.2,20 MW x 2h,0.035,1.522,-2.218,13.288
+top-up $/kWh flat in real terms (no NREL decline),1.2,25 MW x 2h,0.035,1.887,-2.75,13.456
+top-up $/kWh flat in real terms (no NREL decline),1.2,30 MW x 2h,0.035,2.255,-3.285,13.412
+top-up $/kWh flat in real terms (no NREL decline),1.2,40 MW x 2h,0.034,2.963,-4.318,12.657
+top-up $/kWh flat in real terms (no NREL decline),1.2,50 MW x 2h,0.034,3.642,-5.307,11.34
+top-up $/kWh flat in real terms (no NREL decline),1.2,5 MW x 4h,0.035,0.76,-1.108,14.159
+top-up $/kWh flat in real terms (no NREL decline),1.2,10 MW x 4h,0.035,1.513,-2.204,17.159
+top-up $/kWh flat in real terms (no NREL decline),1.2,15 MW x 4h,0.035,2.249,-3.277,19.255
+top-up $/kWh flat in real terms (no NREL decline),1.2,20 MW x 4h,0.034,2.956,-4.308,20.471
+top-up $/kWh flat in real terms (no NREL decline),1.2,25 MW x 4h,0.034,3.639,-5.303,21.109
+top-up $/kWh flat in real terms (no NREL decline),1.2,30 MW x 4h,0.033,4.281,-6.238,20.955
+top-up $/kWh flat in real terms (no NREL decline),1.2,40 MW x 4h,0.032,5.561,-8.104,20.003
+top-up $/kWh flat in real terms (no NREL decline),1.2,50 MW x 4h,0.03,6.437,-9.38,14.966
+top-up $/kWh flat in real terms (no NREL decline),1.2,5 MW x 8h,0.031,1.331,-1.939,17.713
+top-up $/kWh flat in real terms (no NREL decline),1.2,10 MW x 8h,0.028,2.463,-3.59,21.463
+top-up $/kWh flat in real terms (no NREL decline),1.2,15 MW x 8h,0.026,3.424,-4.99,22.583
+top-up $/kWh flat in real terms (no NREL decline),1.2,20 MW x 8h,0.025,4.355,-6.346,21.959
+top-up $/kWh flat in real terms (no NREL decline),1.2,25 MW x 8h,0.024,5.268,-7.676,19.974
+top-up $/kWh flat in real terms (no NREL decline),1.2,30 MW x 8h,0.024,6.125,-8.925,16.12
+top-up $/kWh flat in real terms (no NREL decline),1.2,40 MW x 8h,0.019,6.423,-9.36,-0.848
+top-up $/kWh flat in real terms (no NREL decline),1.2,50 MW x 8h,0.015,6.435,-9.377,-20.098
+top-up $/kWh flat in real terms (no NREL decline),1.3,5 MW x 2h,0.036,0.386,-0.563,45.889
+top-up $/kWh flat in real terms (no NREL decline),1.3,10 MW x 2h,0.035,0.767,-1.118,65.945
+top-up $/kWh flat in real terms (no NREL decline),1.3,15 MW x 2h,0.035,1.139,-1.659,75.319
+top-up $/kWh flat in real terms (no NREL decline),1.3,20 MW x 2h,0.035,1.501,-2.188,81.47
+top-up $/kWh flat in real terms (no NREL decline),1.3,25 MW x 2h,0.034,1.853,-2.7,84.257
+top-up $/kWh flat in real terms (no NREL decline),1.3,30 MW x 2h,0.034,2.194,-3.198,85.092
+top-up $/kWh flat in real terms (no NREL decline),1.3,40 MW x 2h,0.033,2.879,-4.195,84.374
+top-up $/kWh flat in real terms (no NREL decline),1.3,50 MW x 2h,0.033,3.533,-5.149,82.482
+top-up $/kWh flat in real terms (no NREL decline),1.3,5 MW x 4h,0.035,0.753,-1.097,67.673
+top-up $/kWh flat in real terms (no NREL decline),1.3,10 MW x 4h,0.034,1.48,-2.157,85.336
+top-up $/kWh flat in real terms (no NREL decline),1.3,15 MW x 4h,0.033,2.173,-3.167,90.933
+top-up $/kWh flat in real terms (no NREL decline),1.3,20 MW x 4h,0.033,2.848,-4.15,92.204
+top-up $/kWh flat in real terms (no NREL decline),1.3,25 MW x 4h,0.032,3.517,-5.124,92.245
+top-up $/kWh flat in real terms (no NREL decline),1.3,30 MW x 4h,0.032,4.143,-6.037,92.138
+top-up $/kWh flat in real terms (no NREL decline),1.3,40 MW x 4h,0.03,5.255,-7.658,89.312
+top-up $/kWh flat in real terms (no NREL decline),1.3,50 MW x 4h,0.028,6.12,-8.919,84.474
+top-up $/kWh flat in real terms (no NREL decline),1.3,5 MW x 8h,0.03,1.299,-1.892,84.7
+top-up $/kWh flat in real terms (no NREL decline),1.3,10 MW x 8h,0.028,2.389,-3.481,94.292
+top-up $/kWh flat in real terms (no NREL decline),1.3,15 MW x 8h,0.026,3.331,-4.854,94.84
+top-up $/kWh flat in real terms (no NREL decline),1.3,20 MW x 8h,0.024,4.237,-6.175,93.79
+top-up $/kWh flat in real terms (no NREL decline),1.3,25 MW x 8h,0.024,5.149,-7.504,91.583
+top-up $/kWh flat in real terms (no NREL decline),1.3,30 MW x 8h,0.023,5.964,-8.691,87.661
+top-up $/kWh flat in real terms (no NREL decline),1.3,40 MW x 8h,0.019,6.599,-9.616,72.693
+top-up $/kWh flat in real terms (no NREL decline),1.3,50 MW x 8h,0.015,6.644,-9.681,53.99
+O&M $48 AND explicit augmentation (double count),1.0,5 MW x 2h,0.036,0.388,-0.469,2.134
+O&M $48 AND explicit augmentation (double count),1.0,10 MW x 2h,0.035,0.77,-0.933,0.845
+O&M $48 AND explicit augmentation (double count),1.0,15 MW x 2h,0.035,1.146,-1.388,-1.245
+O&M $48 AND explicit augmentation (double count),1.0,20 MW x 2h,0.035,1.512,-1.831,-3.563
+O&M $48 AND explicit augmentation (double count),1.0,25 MW x 2h,0.035,1.879,-2.275,-6.138
+O&M $48 AND explicit augmentation (double count),1.0,30 MW x 2h,0.034,2.237,-2.708,-9.016
+O&M $48 AND explicit augmentation (double count),1.0,40 MW x 2h,0.034,2.934,-3.552,-15.123
+O&M $48 AND explicit augmentation (double count),1.0,50 MW x 2h,0.033,3.598,-4.356,-21.573
+O&M $48 AND explicit augmentation (double count),1.0,5 MW x 4h,0.035,0.76,-0.92,5.376
+O&M $48 AND explicit augmentation (double count),1.0,10 MW x 4h,0.035,1.506,-1.823,5.586
+O&M $48 AND explicit augmentation (double count),1.0,15 MW x 4h,0.034,2.23,-2.699,4.742
+O&M $48 AND explicit augmentation (double count),1.0,20 MW x 4h,0.034,2.935,-3.553,3.221
+O&M $48 AND explicit augmentation (double count),1.0,25 MW x 4h,0.033,3.598,-4.356,1.362
+O&M $48 AND explicit augmentation (double count),1.0,30 MW x 4h,0.033,4.253,-5.149,-0.725
+O&M $48 AND explicit augmentation (double count),1.0,40 MW x 4h,0.031,5.409,-6.548,-8.063
+O&M $48 AND explicit augmentation (double count),1.0,50 MW x 4h,0.025,5.453,-6.601,-22.967
+O&M $48 AND explicit augmentation (double count),1.0,5 MW x 8h,0.03,1.309,-1.585,8.819
+O&M $48 AND explicit augmentation (double count),1.0,10 MW x 8h,0.027,2.379,-2.88,9.153
+O&M $48 AND explicit augmentation (double count),1.0,15 MW x 8h,0.025,3.32,-4.019,7.009
+O&M $48 AND explicit augmentation (double count),1.0,20 MW x 8h,0.025,4.269,-5.169,3.835
+O&M $48 AND explicit augmentation (double count),1.0,25 MW x 8h,0.024,5.181,-6.272,-1.068
+O&M $48 AND explicit augmentation (double count),1.0,30 MW x 8h,0.021,5.407,-6.546,-12.189
+O&M $48 AND explicit augmentation (double count),1.0,40 MW x 8h,0.015,5.375,-6.508,-37.613
+O&M $48 AND explicit augmentation (double count),1.0,50 MW x 8h,0.012,5.339,-6.463,-63.699
+O&M $48 AND explicit augmentation (double count),1.1,5 MW x 2h,0.036,0.388,-0.47,2.364
+O&M $48 AND explicit augmentation (double count),1.1,10 MW x 2h,0.036,0.771,-0.933,1.235
+O&M $48 AND explicit augmentation (double count),1.1,15 MW x 2h,0.035,1.149,-1.391,-0.75
+O&M $48 AND explicit augmentation (double count),1.1,20 MW x 2h,0.035,1.519,-1.839,-3.017
+O&M $48 AND explicit augmentation (double count),1.1,25 MW x 2h,0.035,1.882,-2.278,-5.481
+O&M $48 AND explicit augmentation (double count),1.1,30 MW x 2h,0.035,2.249,-2.722,-8.201
+O&M $48 AND explicit augmentation (double count),1.1,40 MW x 2h,0.034,2.949,-3.57,-14.178
+O&M $48 AND explicit augmentation (double count),1.1,50 MW x 2h,0.033,3.631,-4.396,-20.54
+O&M $48 AND explicit augmentation (double count),1.1,5 MW x 4h,0.035,0.761,-0.921,5.751
+O&M $48 AND explicit augmentation (double count),1.1,10 MW x 4h,0.035,1.509,-1.827,6.13
+O&M $48 AND explicit augmentation (double count),1.1,15 MW x 4h,0.034,2.241,-2.713,5.553
+O&M $48 AND explicit augmentation (double count),1.1,20 MW x 4h,0.034,2.954,-3.576,4.15
+O&M $48 AND explicit augmentation (double count),1.1,25 MW x 4h,0.033,3.631,-4.396,2.395
+O&M $48 AND explicit augmentation (double count),1.1,30 MW x 4h,0.033,4.282,-5.184,0.461
+O&M $48 AND explicit augmentation (double count),1.1,40 MW x 4h,0.032,5.606,-6.787,-4.871
+O&M $48 AND explicit augmentation (double count),1.1,50 MW x 4h,0.028,6.023,-7.292,-17.417
+O&M $48 AND explicit augmentation (double count),1.1,5 MW x 8h,0.03,1.322,-1.6,9.329
+O&M $48 AND explicit augmentation (double count),1.1,10 MW x 8h,0.028,2.427,-2.938,10.182
+O&M $48 AND explicit augmentation (double count),1.1,15 MW x 8h,0.026,3.37,-4.08,8.509
+O&M $48 AND explicit augmentation (double count),1.1,20 MW x 8h,0.025,4.314,-5.222,5.514
+O&M $48 AND explicit augmentation (double count),1.1,25 MW x 8h,0.024,5.278,-6.39,1.861
+O&M $48 AND explicit augmentation (double count),1.1,30 MW x 8h,0.023,5.93,-7.179,-6.099
+O&M $48 AND explicit augmentation (double count),1.1,40 MW x 8h,0.017,5.925,-7.173,-31.089
+O&M $48 AND explicit augmentation (double count),1.1,50 MW x 8h,0.014,5.885,-7.124,-57.027
+O&M $48 AND explicit augmentation (double count),1.2,5 MW x 2h,0.036,0.387,-0.469,6.596
+O&M $48 AND explicit augmentation (double count),1.2,10 MW x 2h,0.036,0.772,-0.934,7.248
+O&M $48 AND explicit augmentation (double count),1.2,15 MW x 2h,0.035,1.151,-1.394,5.346
+O&M $48 AND explicit augmentation (double count),1.2,20 MW x 2h,0.035,1.522,-1.843,3.129
+O&M $48 AND explicit augmentation (double count),1.2,25 MW x 2h,0.035,1.887,-2.285,0.753
+O&M $48 AND explicit augmentation (double count),1.2,30 MW x 2h,0.035,2.255,-2.729,-1.834
+O&M $48 AND explicit augmentation (double count),1.2,40 MW x 2h,0.034,2.963,-3.588,-7.682
+O&M $48 AND explicit augmentation (double count),1.2,50 MW x 2h,0.034,3.642,-4.409,-14.099
+O&M $48 AND explicit augmentation (double count),1.2,5 MW x 4h,0.035,0.76,-0.92,11.713
+O&M $48 AND explicit augmentation (double count),1.2,10 MW x 4h,0.035,1.513,-1.831,12.264
+O&M $48 AND explicit augmentation (double count),1.2,15 MW x 4h,0.035,2.249,-2.722,11.908
+O&M $48 AND explicit augmentation (double count),1.2,20 MW x 4h,0.034,2.956,-3.579,10.666
+O&M $48 AND explicit augmentation (double count),1.2,25 MW x 4h,0.034,3.639,-4.405,8.838
+O&M $48 AND explicit augmentation (double count),1.2,30 MW x 4h,0.033,4.281,-5.183,6.209
+O&M $48 AND explicit augmentation (double count),1.2,40 MW x 4h,0.032,5.561,-6.732,0.306
+O&M $48 AND explicit augmentation (double count),1.2,50 MW x 4h,0.03,6.437,-7.793,-9.783
+O&M $48 AND explicit augmentation (double count),1.2,5 MW x 8h,0.031,1.331,-1.611,15.407
+O&M $48 AND explicit augmentation (double count),1.2,10 MW x 8h,0.028,2.463,-2.982,16.803
+O&M $48 AND explicit augmentation (double count),1.2,15 MW x 8h,0.026,3.424,-4.145,15.527
+O&M $48 AND explicit augmentation (double count),1.2,20 MW x 8h,0.025,4.355,-5.272,12.499
+O&M $48 AND explicit augmentation (double count),1.2,25 MW x 8h,0.024,5.268,-6.377,8.105
+O&M $48 AND explicit augmentation (double count),1.2,30 MW x 8h,0.024,6.125,-7.415,1.828
+O&M $48 AND explicit augmentation (double count),1.2,40 MW x 8h,0.019,6.423,-7.776,-20.333
+O&M $48 AND explicit augmentation (double count),1.2,50 MW x 8h,0.015,6.435,-7.791,-44.847
+O&M $48 AND explicit augmentation (double count),1.3,5 MW x 2h,0.036,0.386,-0.468,43.35
+O&M $48 AND explicit augmentation (double count),1.3,10 MW x 2h,0.035,0.767,-0.929,60.867
+O&M $48 AND explicit augmentation (double count),1.3,15 MW x 2h,0.035,1.139,-1.379,67.699
+O&M $48 AND explicit augmentation (double count),1.3,20 MW x 2h,0.035,1.501,-1.818,71.306
+O&M $48 AND explicit augmentation (double count),1.3,25 MW x 2h,0.034,1.853,-2.243,71.546
+O&M $48 AND explicit augmentation (double count),1.3,30 MW x 2h,0.034,2.194,-2.656,69.831
+O&M $48 AND explicit augmentation (double count),1.3,40 MW x 2h,0.033,2.879,-3.485,64.015
+O&M $48 AND explicit augmentation (double count),1.3,50 MW x 2h,0.033,3.533,-4.277,57.017
+O&M $48 AND explicit augmentation (double count),1.3,5 MW x 4h,0.035,0.753,-0.911,65.225
+O&M $48 AND explicit augmentation (double count),1.3,10 MW x 4h,0.034,1.48,-1.792,80.434
+O&M $48 AND explicit augmentation (double count),1.3,15 MW x 4h,0.033,2.173,-2.631,83.568
+O&M $48 AND explicit augmentation (double count),1.3,20 MW x 4h,0.033,2.848,-3.448,82.371
+O&M $48 AND explicit augmentation (double count),1.3,25 MW x 4h,0.032,3.517,-4.257,79.944
+O&M $48 AND explicit augmentation (double count),1.3,30 MW x 4h,0.032,4.143,-5.016,77.358
+O&M $48 AND explicit augmentation (double count),1.3,40 MW x 4h,0.03,5.255,-6.362,69.539
+O&M $48 AND explicit augmentation (double count),1.3,50 MW x 4h,0.028,6.12,-7.409,59.647
+O&M $48 AND explicit augmentation (double count),1.3,5 MW x 8h,0.03,1.299,-1.572,82.387
+O&M $48 AND explicit augmentation (double count),1.3,10 MW x 8h,0.028,2.389,-2.892,89.613
+O&M $48 AND explicit augmentation (double count),1.3,15 MW x 8h,0.026,3.331,-4.033,87.761
+O&M $48 AND explicit augmentation (double count),1.3,20 MW x 8h,0.024,4.237,-5.13,84.301
+O&M $48 AND explicit augmentation (double count),1.3,25 MW x 8h,0.024,5.149,-6.234,79.684
+O&M $48 AND explicit augmentation (double count),1.3,30 MW x 8h,0.023,5.964,-7.22,73.33
+O&M $48 AND explicit augmentation (double count),1.3,40 MW x 8h,0.019,6.599,-7.989,53.252
+O&M $48 AND explicit augmentation (double count),1.3,50 MW x 8h,0.015,6.644,-8.043,29.292

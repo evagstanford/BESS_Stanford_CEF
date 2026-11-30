@@ -114,6 +114,23 @@ DEFAULT_BATTERIES = [
 ]
 
 
+def battery_from_name(name: str) -> Battery:
+    """'20 MW x 8h' -> Battery(20 MW, 8 h); 'No BESS' -> zero battery."""
+    if name == "No BESS":
+        return Battery("No BESS", 0, 4)
+    import re
+    mt = re.fullmatch(r"\s*([\d.]+)\s*MW x ([\d.]+)h\s*", name)
+    if not mt:
+        raise ValueError(f"can't parse battery name {name!r} (expected e.g. '20 MW x 4h')")
+    return Battery(name, float(mt.group(1)), float(mt.group(2)))
+
+
+def battery_grid(mw_list, hours_list) -> list:
+    """No BESS + every (power, duration) combination, e.g. ([5, 10, 20], [4, 8])."""
+    return [Battery("No BESS", 0, 4)] + [Battery(f"{p:g} MW x {h:g}h", float(p), float(h))
+                                         for h in hours_list for p in mw_list]
+
+
 # ----------------------------------------------------------------------------
 # Data loading
 # ----------------------------------------------------------------------------
@@ -234,7 +251,7 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
                 battery power from one interval to the next. Hourly prices are flat across
                 four 15-min intervals, so otherwise the solver may bunch an hour's
                 discharge into one interval (a visual spike). Doesn't change any result.
-    ra_mw     : minimum discharge (MW) in every 4-9 PM interval (RA commitment)
+    ra_mw     : minimum NET discharge (discharge - charge, MW) in every 4-9 PM interval (RA commitment)
     grid_cap  : cap on grid import in every interval (MW); set by run_period from the
                 month's demand-charge optimum. None = only the 54 MVA import limit.
     soc_start : fraction of rated MWh at the start of the day (default bat.soc_start)
@@ -289,7 +306,7 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
     c_hi = np.where(win & site.no_charge_in_window, 0.0, P)
     bounds = (
         [(0, c_hi[t]) for t in range(n)]               # charge
-        + [((ra_mw if win[t] else 0.0), P) for t in range(n)]  # discharge (>= RA MW in window)
+        + [(0.0, P)] * n                               # discharge (RA: net discharge row below)
         + [(bat.soc_min * E, bat.soc_max * E)] * (n - 1) + [(end_lo, end_hi)]  # soc, end
         + [(g_lo, g_hi[t]) for t in range(n)]          # grid
         + [(0, None)] * n                              # unserved
@@ -329,6 +346,10 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
     if P > 0 and site.max_cycles_per_day is not None:   # sum(d)*dt <= cycles * E
         ub_rows += [k] * n; ub_cols += list(id_); ub_vals += [dt] * n
         bub.append(site.max_cycles_per_day * E); k += 1
+    if ra_mw > 0:   # RA: NET discharge d - c >= ra_mw in every 4-9 PM interval
+        for t in np.where(win)[0]:
+            ub_rows += [k, k]; ub_cols += [ic[t], id_[t]]; ub_vals += [1, -1]
+            bub.append(-ra_mw); k += 1
     Aub = sparse.csr_matrix((ub_vals, (ub_rows, ub_cols)), shape=(k, nv)) if k else None
     bub = np.array(bub) if k else None
 
@@ -423,13 +444,32 @@ def solve_day(load_mw, lmp, hours_of_day, bat: Battery, site: Site,
         discharged_mwh=float(d.sum() * dt),
         exported_mwh=float(-np.minimum(g, 0).sum() * dt),
         soc_drawdown_mwh=float(e0 - e[-1]),   # stored energy used up, bought on an earlier day
-        ra_window_min_mw=float(d[win].min()) if win.any() else 0.0,  # MW held through 4-9 PM
+        ra_window_min_mw=float((d - c)[win].min()) if win.any() else 0.0,  # net MW held through 4-9 PM
     )
 
 
 # ----------------------------------------------------------------------------
 # Multi-day runs
 # ----------------------------------------------------------------------------
+def collect_days(df: pd.DataFrame, prices: pd.DataFrame, load_col="total_mw", load_scale=1.0,
+                 load_add_mw=0.0, exclude_days=OUTAGE_DAYS) -> list:
+    """Usable days as (day, 15-min frame, load MW, LMP): skips outage days, partial or gappy
+    days (92/100 intervals = DST change days are kept) and days without prices."""
+    skip = set(pd.DatetimeIndex(exclude_days).normalize()) if exclude_days is not None else set()
+    days = []
+    for day, g in df.groupby(df.index.normalize()):
+        if day in skip:
+            continue
+        if len(g) not in (92, 96, 100) or g[load_col].isna().any():
+            continue
+        L = g[load_col].values * load_scale + load_add_mw
+        pr = prices.loc[g.index, "lmp"].values
+        if np.isnan(pr).any():
+            continue
+        days.append((day, g, L, pr))
+    return days
+
+
 def run_period(df: pd.DataFrame, prices: pd.DataFrame, bat: Battery, site: Site,
                mode="cost", load_col="total_mw", load_scale=1.0, load_add_mw=0.0,
                keep_series=False, exclude_days=OUTAGE_DAYS):
@@ -438,18 +478,7 @@ def run_period(df: pd.DataFrame, prices: pd.DataFrame, bat: Battery, site: Site,
     Days in `exclude_days` (default: known grid outages) are skipped.
     """
     out, series = [], []
-    skip = set(pd.DatetimeIndex(exclude_days).normalize()) if exclude_days is not None else set()
-    days = []
-    for day, g in df.groupby(df.index.normalize()):
-        if day in skip:
-            continue
-        if len(g) not in (92, 96, 100) or g[load_col].isna().any():
-            continue  # skip partial / gappy days (92/100 = DST change days)
-        L = g[load_col].values * load_scale + load_add_mw
-        pr = prices.loc[g.index, "lmp"].values
-        if np.isnan(pr).any():
-            continue
-        days.append((day, g, L, pr))
+    days = collect_days(df, prices, load_col, load_scale, load_add_mw, exclude_days)
 
     # Year-long LP (solve_year): SoC carried over day to day; in cost mode it also picks
     # each month's demand cap M and RA commitment K. Each day is then re-solved with its
@@ -499,6 +528,152 @@ def run_period(df: pd.DataFrame, prices: pd.DataFrame, bat: Battery, site: Site,
     daily = pd.DataFrame(out)
     ser = pd.concat(series) if series else None
     return daily, ser
+
+
+def annual_summary_row(d: pd.DataFrame, b: Battery, site: Site, growth: float) -> dict:
+    """One row of annual_summary.csv from run_period's daily results (cost mode)."""
+    # B-20 max-demand charge: highest 15-min import in each calendar month
+    mon_peak = d.groupby(pd.to_datetime(d.date).dt.to_period("M")).day_peak_mw.max()
+    demand_M = mon_peak.sum() * 1000 * site.demand_charge_per_kw_month / 1e6
+    # RA credit: MW held through 4-9 PM on EVERY day of the month (min over days)
+    K = ra_commit_mw(b, site) if site.ra_commit else 0.0
+    if b.power_mw > 0:
+        gm = d.groupby(pd.to_datetime(d.date).dt.to_period("M"))
+        ra_mon = np.minimum(gm.ra_window_min_mw.min(), gm.ra_commit_mw.max())
+    else:
+        ra_mon = pd.Series(0.0, index=mon_peak.index)
+    q3 = ra_mon.index.month.isin([7, 8, 9])
+    return dict(
+        growth=growth, battery=b.name, days=len(d),
+        energy_cost_M=d.energy_cost.sum() / 1e6,
+        # 4-9 PM draw in the COST-objective run (not a peak-reduction metric; see peakobj_*)
+        costrun_max_peak_window_mw=d.peak_window_mw.max(),
+        costrun_mean_peak_window_mw=d.peak_window_mw.mean(),
+        window_mwh=d.window_mwh.sum(),
+        unserved_mwh=d.unserved_mwh.sum(),
+        unserved_cost_M=d.unserved_cost.sum() / 1e6,      # unserved MWh x VOLL
+        mean_monthly_demand_mw=mon_peak.mean(),
+        demand_charge_M=demand_M,                         # B-20 delivery max-demand charge
+        ra_commit_max_mw=K,                              # most the battery could hold 4-9 PM
+        ra_mw_avg=float(ra_mon.mean()),                  # MW actually committed, monthly avg
+        ra_mw_months_q3=float(ra_mon[q3].sum()),          # sum of credited MW, Jul-Sep
+        ra_mw_months_other=float(ra_mon[~q3].sum()),      # sum of credited MW, other months
+        total_cost_M=d.total_cost.sum() / 1e6 + demand_M, # energy + unserved at VOLL + demand charge
+        days_with_shed=int((d.unserved_mwh > 1e-6).sum()),
+        hours_load_over_limit=d.hours_over_limit_nobess.sum(),
+        cycles=d.discharged_mwh.sum() / max(b.energy_mwh, 1e-9) if b.power_mw else 0,
+        emissions_kt=d.emissions_t.sum() / 1000,
+        emissions_served_kt=d.emissions_served_t.sum() / 1000,     # unserved load counted at MOER
+        moer_charging=d.charge_co2_t.sum() * 1000 / max(d.charged_mwh.sum(), 1e-9) if b.power_mw else np.nan,
+        moer_discharging=d.discharge_co2_t.sum() * 1000 / max(d.discharged_mwh.sum(), 1e-9) if b.power_mw else np.nan,
+    )
+
+
+def add_savings(summ: dict, base: dict) -> dict:
+    """Savings columns vs the No BESS row (`base`) of the same growth level."""
+    summ["energy_savings_k$"] = (base["energy_cost_M"] - summ["energy_cost_M"]) * 1000
+    summ["avoided_unserved_mwh"] = base["unserved_mwh"] - summ["unserved_mwh"]
+    summ["demand_savings_k$"] = (base["demand_charge_M"] - summ["demand_charge_M"]) * 1000
+    # energy_savings_k$ alone is understated when the battery serves load that No BESS
+    # shed (it has to buy that energy); total_savings_k$ = energy savings + avoided VOLL
+    summ["total_savings_k$"] = (base["total_cost_M"] - summ["total_cost_M"]) * 1000
+    # avoided CO2 with unserved load counted at the marginal rate (like-for-like)
+    summ["avoided_emissions_t"] = (base["emissions_served_kt"] - summ["emissions_served_kt"]) * 1000
+    return summ
+
+
+# ---- parallel workers (spawn-safe: top-level functions; scripts that pass workers > 1 must
+# guard their own code with `if __name__ == "__main__":`, because spawned workers import it)
+_W = {}
+
+
+def _init_worker(yr, prices, site):
+    _W.update(yr=yr, prices=prices, site=site)
+
+
+def _annual_task(task):
+    gs, name, power, hours = task
+    b = Battery(name, power, hours)
+    d, _ = run_period(_W["yr"], _W["prices"], b, _W["site"], mode="cost", load_scale=gs)
+    return gs, name, annual_summary_row(d, b, _W["site"], gs)
+
+
+def _lifetime_lp_task(task):
+    """Lifetime sizing LP for one (growth path, duration) case; builds its own day blocks."""
+    yr, prices, block_loads, weights, hours, site, ec, p_max = task
+    blocks = [(collect_days(yr, prices, load_scale=g), w, j) for j, (g, w) in enumerate(zip(block_loads, weights))]
+    return size_lifetime(blocks, hours, site, ec, p_max)
+
+
+def default_workers(per_task_gb: float = 1.0) -> int:
+    """Processes to run at once: CPU cores - 1, capped by RAM (leave ~2 GB for the system)."""
+    import os
+    try:
+        import subprocess
+        ram = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) / 1e9
+    except Exception:
+        ram = 8.0
+    return max(1, min((os.cpu_count() or 2) - 1, int((ram - 2) // per_task_gb)))
+
+
+def run_sizes_cached(cache: str, yr: pd.DataFrame, prices: pd.DataFrame, site: Site,
+                     bats: list, growth: list, log=print, workers: int = 1) -> pd.DataFrame:
+    """Annual min-cost dispatch for every battery x growth level, cached in a CSV.
+
+    Rows already in `cache` (same growth, same battery name) are reused, so adding sizes or
+    growth levels only solves the new ones. `bats` must include No BESS (savings are relative
+    to it). The cache must come from the same price year, site and RA settings.
+    workers > 1 solves the missing runs in parallel processes; only this (main) process
+    writes the cache. Returns all cached rows (including any not requested).
+    """
+    import os
+    done = pd.read_csv(cache) if os.path.exists(cache) else pd.DataFrame(columns=["growth", "battery"])
+    rows = done.to_dict("records")
+    key = lambda g, n: (round(float(g), 6), n)
+    have = {key(r["growth"], r["battery"]) for r in rows}
+    base = {key(r["growth"], "")[0]: r for r in rows if r["battery"] == "No BESS"}
+    todo = [(g, b) for g in growth for b in bats if key(g, b.name) not in have]
+    if any(b.power_mw > 0 for g, b in todo) and not any(b.power_mw == 0 for b in bats):
+        raise ValueError("bats must include No BESS")
+    log(f"{len(bats) - 1} sizes x {len(growth)} growth levels; {len(todo)} runs to solve "
+        f"({len(have)} cached in {cache}){f', {workers} workers' if workers > 1 and todo else ''}")
+    pending = {}                                   # growth -> raw rows waiting for their No BESS base
+
+    def accept(gs, name, summ):
+        g6 = round(gs, 6)
+        if name == "No BESS":
+            base[g6] = add_savings(summ, summ)
+            rows.append(base[g6])
+            ready = pending.pop(g6, [])
+        else:
+            ready = [summ] if g6 in base else []
+            if g6 not in base:
+                pending.setdefault(g6, []).append(summ)
+        for sm in ready:
+            rows.append(add_savings(sm, base[g6]))
+            r = rows[-1]
+            log(f"  x{r['growth']:g} {r['battery']:>12}: energy {r['energy_savings_k$']:7.0f} k$, demand "
+                f"{r['demand_savings_k$']:6.0f} k$, RA {r['ra_mw_avg']:5.1f} MW avg, {r['cycles']:.0f} cycles")
+        have.add(key(gs, name))
+        pd.DataFrame(rows).round(4).to_csv(cache, index=False)   # save as we go
+
+    # No BESS first in the queue, so battery rows can be completed as soon as they arrive
+    todo.sort(key=lambda gb: (gb[1].power_mw > 0, gb[0]))
+    tasks = [(g, b.name, b.power_mw, b.hours) for g, b in todo]
+    if workers > 1 and len(tasks) > 1:
+        import multiprocessing as mp
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        with ProcessPoolExecutor(max_workers=min(workers, len(tasks)), mp_context=mp.get_context("spawn"),
+                                 initializer=_init_worker, initargs=(yr, prices, site)) as ex:
+            for fut in as_completed([ex.submit(_annual_task, t) for t in tasks]):
+                accept(*fut.result())
+    else:
+        _init_worker(yr, prices, site)
+        for t in tasks:
+            accept(*_annual_task(t))
+    if pending:
+        raise RuntimeError(f"no No BESS run for growth levels {list(pending)}")
+    return pd.DataFrame(rows)
 
 
 def solve_year(days, bat: Battery, site: Site, mode="cost", dt=0.25):
@@ -570,7 +745,10 @@ def solve_year(days, bat: Battery, site: Site, mode="cost", dt=0.25):
     if nM:
         add(k + t, ig, np.ones(N)); add(k + t, iM[mon_of], -np.ones(N)); ub.append(np.zeros(N)); k += N
         rr = k + np.arange(len(w))
-        add(rr, iK[mon_of[w]], np.ones(len(w))); add(rr, id_[w], -np.ones(len(w))); ub.append(np.zeros(len(w))); k += len(w)
+        # RA counts NET discharge: K_m <= d[t] - c[t] in every 4-9 PM interval (charging while
+        # discharging would otherwise earn RA without lowering campus grid draw)
+        add(rr, iK[mon_of[w]], np.ones(len(w))); add(rr, id_[w], -np.ones(len(w))); add(rr, ic[w], np.ones(len(w)))
+        ub.append(np.zeros(len(w))); k += len(w)
     if nZ:
         rr = k + np.arange(len(w))
         add(rr, ig[w], np.ones(len(w))); add(rr, iZ[day_of[w]], -np.ones(len(w))); ub.append(np.zeros(len(w))); k += len(w)
@@ -638,38 +816,415 @@ def tradeoff_curve(day_df, prices, bat: Battery, site: Site, n_points=12,
 # ----------------------------------------------------------------------------
 # Economics
 # ----------------------------------------------------------------------------
+# NREL battery cost projections, 4-hour Li-ion, normalized to 2024 = 1.00 (real 2024$).
+# Cole, Ramasamy & Turan 2025, "Cost Projections for Utility-Scale Battery Storage: 2025 Update",
+# NREL/TP-6A40-93281, Table 2 (PDF pp. 23-24). Columns: low, mid, high.
+NREL_2025_COST_NORM = {
+    2024: (1.00, 1.00, 1.00), 2025: (0.88, 0.96, 1.05), 2026: (0.77, 0.92, 1.10), 2027: (0.73, 0.90, 1.09),
+    2028: (0.69, 0.88, 1.08), 2029: (0.66, 0.86, 1.07), 2030: (0.62, 0.84, 1.06), 2031: (0.59, 0.81, 1.05),
+    2032: (0.55, 0.79, 1.04), 2033: (0.51, 0.77, 1.03), 2034: (0.48, 0.75, 1.03), 2035: (0.44, 0.73, 1.02),
+    2036: (0.43, 0.71, 1.01), 2037: (0.43, 0.70, 1.00), 2038: (0.42, 0.69, 1.00), 2039: (0.41, 0.68, 0.99),
+    2040: (0.40, 0.66, 0.98), 2041: (0.39, 0.65, 0.98), 2042: (0.39, 0.64, 0.97), 2043: (0.38, 0.62, 0.97),
+    2044: (0.37, 0.61, 0.96), 2045: (0.36, 0.60, 0.95), 2046: (0.35, 0.59, 0.95), 2047: (0.35, 0.57, 0.94),
+    2048: (0.34, 0.56, 0.93), 2049: (0.33, 0.55, 0.93), 2050: (0.32, 0.53, 0.92), 2051: (0.32, 0.53, 0.92),
+    2052: (0.31, 0.52, 0.91), 2053: (0.31, 0.52, 0.91), 2054: (0.31, 0.51, 0.91), 2055: (0.30, 0.50, 0.91),
+    2056: (0.30, 0.50, 0.90), 2057: (0.29, 0.49, 0.90), 2058: (0.29, 0.48, 0.90), 2059: (0.29, 0.48, 0.89),
+    2060: (0.28, 0.47, 0.89),
+}
+
+
+def cost_factor(year: int, path: str = "mid", base_year: int = 2027) -> float:
+    """Real battery cost in `year` relative to `base_year` on the NREL 2025 path
+    ('low' / 'mid' / 'high'; 'flat' = 1). Model capex ($217/kWh + $335/kW) is a 2027 cost."""
+    if path == "flat":
+        return 1.0
+    j = {"low": 0, "mid": 1, "high": 2}[path]
+    ys = sorted(NREL_2025_COST_NORM)
+    y = min(max(year, ys[0]), ys[-1])
+    return NREL_2025_COST_NORM[y][j] / NREL_2025_COST_NORM[base_year][j]
+
+
 @dc.dataclass
 class Econ:
     # Values follow the DER-VET Run 1 doc (NREL 2025 cost update, scaled to a 2027 start).
     capex_per_kwh: float = 217.0     # $/kWh energy component
     capex_per_kw: float = 335.0      # $/kW power component
-    fixed_om_per_kw_yr: float = 48.0 # $/kW-yr (NREL: 4 % of 4-h system $/kW capex)
+    # Fixed O&M. NREL's 4 % of capex ($48/kW-yr) already includes augmentation ("will counteract
+    # degradation", NREL/TP-6A40-93281 p.18), so it is only used when augmentation is NOT modelled
+    # explicitly. With explicit augmentation (industry practice: O&M and augmentation are separate
+    # lines) use PNNL's O&M, which excludes augmentation: 0.43 % of direct capital + power-equipment
+    # refurbishment (30 % every 10 yr) = $4.59/kW-yr for 10 MW 4-h LFP (2021$; PNNL-33283 s.4.1.2.1).
+    fixed_om_per_kw_yr: float = 4.59     # $/kW-yr, excl. augmentation (PNNL), used when augment=True
+    om_all_in_per_kw_yr: float = 48.0    # $/kW-yr incl. augmentation (NREL), used when augment=False
     ra_per_kw_month: float = 5.0     # RA $/kW-month NET to Stanford, as demand response (PDR/DRAM or PG&E CBP/BIP);
                                      # haircut for DRP fees + baseline erosion. Range $4-6 (npv_report.py)
     ra_derate_4h: float = 1.0        # RA counts MW only if >= 4 h duration
     itc: float = 0.0                 # e.g. 0.30 with elective (direct) pay
     discount: float = 0.05           # nominal
     inflation: float = 0.025         # benefits and O&M escalate at this rate (constant in real terms)
-    years: int = 15                  # = NREL Li-ion lifetime, so no replacement
-    degradation_per_yr: float = 0.0  # savings fade; 0 = no degradation (O&M covers it at ~1 cycle/day)
+    years: int = 15                  # = NREL Li-ion lifetime, so no replacement (PNNL LFP calendar life: 16 yr)
+    degradation_per_yr: float = 0.0  # savings fade; 0 = none. Leave at 0 when augment=True
+                                     # (augmentation holds capacity, so savings don't fade)
     voll_counts: bool = True         # include avoided unserved energy as a benefit (not in DER-VET Run 1)
+    # ---- capacity fade + augmentation (PNNL-33283 method: hold usable MWh >= nameplate all life)
+    # Fade is linear in energy throughput (PNNL s.4.1.4.2: available energy falls linearly with
+    # cycles down to 60 % of rated). LFP loses 40 % of rated energy over 3,840 100%-DOD-equivalent
+    # cycles at 80 % average DOD (PNNL Table 4.2, corrected column) -> 0.0104 % per full cycle,
+    # i.e. ~3.5 %/yr at 330 cycles/yr. MWh lost per year = fade_per_efc x discharged MWh.
+    # PNNL uses calendar life (16 yr LFP) as a limit, not a fade rate -> calendar fade 0 by default.
+    augment: bool = True
+    fade_per_efc: float = 0.40 / 3840
+    fade_calendar_per_yr: float = 0.0
+    aug_interval_yr: int = 5         # top up every N years (years N, 2N, ... before end of life)
+    # Added modules are priced as the DC battery block only (PNNL prices augmentation at its DC SB
+    # $/kWh): Li-ion battery cabinets (modules, racks, thermal mgmt, BMS) are $210 of NREL's $241/kWh
+    # energy cost in the 2024 bottom-up model (NREL/TP-6A40-93281 Fig. 3 and p.4) -> 87 %.
+    aug_dc_block_share: float = 210.0 / 241.0
+    aug_cost_per_kwh: float = None   # $/kWh of added modules (2027 $); None = capex_per_kwh x aug_dc_block_share
+    cost_path: str = "mid"           # real battery cost path for later purchases (top-ups, later
+                                     # build-out tranches): NREL 2025 'low'/'mid'/'high', or 'flat'
+    start_year: int = 2027           # first install year (model capex is a 2027 cost)
+    aug_itc: bool = False            # False: ITC covers the initial install (incl. day-1 oversize)
+                                     # but not later top-ups; True: top-ups get the ITC too
+
+
+def om_rate(ec: Econ) -> float:
+    """Fixed O&M $/kW-yr: excl. augmentation if augmentation is modelled, else NREL all-in."""
+    return ec.fixed_om_per_kw_yr if ec.augment else ec.om_all_in_per_kw_yr
+
+
+def aug_price(ec: Econ) -> float:
+    return ec.capex_per_kwh * ec.aug_dc_block_share if ec.aug_cost_per_kwh is None else ec.aug_cost_per_kwh
+
+
+def fade_rate(ec: Econ, cycles_per_yr: float) -> float:
+    """MWh lost per year as a fraction of nameplate MWh (linear fade)."""
+    return ec.fade_calendar_per_yr + ec.fade_per_efc * cycles_per_yr
+
+
+def augmentation_plan(bat: Battery, ec: Econ, cycles_per_yr: float) -> dict:
+    """Oversize-and-top-up plan that keeps usable energy >= nameplate for the whole life.
+
+    Linear fade: the battery loses f x E MWh a year (f = fade_rate, E = nameplate MWh,
+    cycles_per_yr = discharged MWh / E from the dispatch). Throughput is set by the dispatch,
+    so the MWh lost does not depend on how much extra capacity is installed. At year 0 and at
+    each top-up year k (N, 2N, ...) enough MWh is added to cover the fade until the next top-up
+    (or end of life), so usable energy is back to exactly E just before each top-up:
+        year 0 (oversize, part of capex): f E m0      year k (augmentation): f E m
+    with m = years to the next top-up. The dispatch (run at nameplate) is achievable every year.
+    """
+    f = fade_rate(ec, cycles_per_yr)
+    E = bat.energy_mwh
+    N = max(int(ec.aug_interval_yr), 1)
+    pts = list(range(0, ec.years, N))                 # 0, N, 2N, ... < years
+    events = []
+    for i, k in enumerate(pts):
+        m_ = (pts[i + 1] if i + 1 < len(pts) else ec.years) - k
+        events.append((k, f * E * m_))                # (year, MWh added)
+    return dict(fade=f, oversize_mwh=events[0][1], topups=events[1:],
+                topup_mwh_total=sum(e for _, e in events[1:]))
 
 
 def npv(bat: Battery, annual_energy_savings: float, annual_avoided_unserved_mwh: float,
-        site: Site, ec: Econ, annual_demand_savings: float = 0.0, annual_ra_value=None):
+        site: Site, ec: Econ, annual_demand_savings: float = 0.0, annual_ra_value=None,
+        cycles_per_yr: float = 365.0):
     if bat.power_mw == 0:
         return dict(capex=0, npv=0, annual_benefit=0)
     capex = bat.energy_mwh * 1000 * ec.capex_per_kwh + bat.power_mw * 1000 * ec.capex_per_kw
+    pv_aug, oversize_cost, plan = 0.0, 0.0, None
+    if ec.augment:
+        plan = augmentation_plan(bat, ec, cycles_per_yr)
+        oversize_cost = plan["oversize_mwh"] * 1000 * ec.capex_per_kwh   # built on day 1
+        for k, mwh in plan["topups"]:   # paid at the end of year k, nominal $
+            nominal = (mwh * 1000 * aug_price(ec) * cost_factor(ec.start_year + k, ec.cost_path, ec.start_year)
+                       * (1 + ec.inflation) ** k)
+            pv_aug += nominal / (1 + ec.discount) ** k
+    capex += oversize_cost                  # day-1 oversize is part of the initial install
     capex_net = capex * (1 - ec.itc)
+    if ec.aug_itc:
+        pv_aug *= (1 - ec.itc)
     ra = (bat.power_mw * 1000 * ec.ra_per_kw_month * 12 * (ec.ra_derate_4h if bat.hours >= 4 else bat.hours / 4)
           if annual_ra_value is None else annual_ra_value)
     rel = annual_avoided_unserved_mwh * site.voll if ec.voll_counts else 0.0
-    om = bat.power_mw * 1000 * ec.fixed_om_per_kw_yr
+    om = bat.power_mw * 1000 * om_rate(ec)
     yr = np.arange(1, ec.years + 1)
     fade = (1 - ec.degradation_per_yr) ** (yr - 1)
     esc = (1 + ec.inflation) ** (yr - 1)   # year-1 values in today's $, escalated
     cash = ((annual_energy_savings + annual_demand_savings + rel) * fade + ra - om) * esc
     pv = np.sum(cash / (1 + ec.discount) ** yr)
-    return dict(capex=capex, capex_net=capex_net, ra_value=ra, reliability_value=rel,
-                om=om, annual_benefit=annual_energy_savings + annual_demand_savings + rel + ra - om,
-                npv=pv - capex_net)
+    out = dict(capex=capex, capex_net=capex_net, ra_value=ra, reliability_value=rel,
+               om=om, annual_benefit=annual_energy_savings + annual_demand_savings + rel + ra - om,
+               oversize_capex=oversize_cost, pv_augmentation=pv_aug,
+               npv=pv - capex_net - pv_aug)
+    if plan is not None:
+        out.update(fade_per_yr=plan["fade"], oversize_mwh=plan["oversize_mwh"],
+                   topup_mwh_total=plan["topup_mwh_total"], n_topups=len(plan["topups"]))
+    return out
+
+
+# ----------------------------------------------------------------------------
+# Sizing LP: battery MW as a decision variable (duration fixed)
+# ----------------------------------------------------------------------------
+def pv_factor(ec: Econ) -> float:
+    """PV of $1/yr in year-1 dollars, escalated at inflation, over the life (= what npv() applies)."""
+    t = np.arange(1, ec.years + 1)
+    return float(np.sum((1 + ec.inflation) ** (t - 1) / (1 + ec.discount) ** t))
+
+
+def sizing_coefficients(hours: float, ec: Econ) -> dict:
+    """Annualized costs of a battery of fixed duration, linear in MW and in MWh discharged,
+    consistent with npv(): NPV = F x (annual savings) - capex_net - PV(augmentation) - F x O&M.
+    Dividing by F (pv_factor) gives annual-equivalent $ that an LP can minimise with dispatch.
+
+    Augmentation is linear because fade is linear in throughput (PNNL): MWh lost per year =
+    fade_per_efc x MWh discharged + calendar x MWh rated; each MWh/yr of fade costs `phi` in
+    PV (day-1 oversize + top-ups, see augmentation_plan)."""
+    F = pv_factor(ec)
+    phi = 0.0
+    if ec.augment:
+        N = max(int(ec.aug_interval_yr), 1)
+        pts = list(range(0, ec.years, N))
+        for j, k in enumerate(pts):
+            m_ = (pts[j + 1] if j + 1 < len(pts) else ec.years) - k
+            if k == 0:   # day-1 oversize: part of the install, full energy $/kWh, ITC applies
+                price = ec.capex_per_kwh * 1000 * (1 - ec.itc)
+            else:
+                price = (aug_price(ec) * 1000 * cost_factor(ec.start_year + k, ec.cost_path, ec.start_year)
+                         * ((1 + ec.inflation) / (1 + ec.discount)) ** k * ((1 - ec.itc) if ec.aug_itc else 1.0))
+            phi += m_ * price
+    capex_per_mw = (hours * ec.capex_per_kwh + ec.capex_per_kw) * 1000 * (1 - ec.itc)
+    per_mw = capex_per_mw / F + om_rate(ec) * 1000 + (ec.fade_calendar_per_yr * hours * phi / F if ec.augment else 0.0)
+    per_mwh_discharged = ec.fade_per_efc * phi / F if ec.augment else 0.0
+    return dict(F=F, phi=phi, per_mw_yr=per_mw, per_mwh_discharged=per_mwh_discharged)
+
+
+# scipy/HiGHS method for the sizing LPs ("highs" = auto, "highs-ipm" = interior point, "highs-ds" = dual simplex)
+SIZING_LP_METHOD = "highs-ds"   # dual simplex: fastest on these LPs (73 s vs 130 s ipm, same optimum)
+
+
+def _size_block(days, hours: float, site: Site, dt=0.25) -> dict:
+    """One year of dispatch for the sizing LP, as matrices over this block's own variables
+    [c, d, e, g, s (N each), M, K (per month)]; the shared battery size P is the extra column
+    `pcol` of A_ub. Same physics, demand charge, RA (net discharge) and cyclic SoC as solve_year.
+    Unserved load may only be shed above the import limit, so shedding can't cut the demand charge."""
+    b1 = Battery("x", 1, hours)
+    eta = np.sqrt(b1.rte); smin, smax = b1.soc_min, b1.soc_max
+    n_d = np.array([len(x[2]) for x in days]); N = int(n_d.sum())
+    L = np.concatenate([np.asarray(x[2], float) for x in days])
+    lmp = np.concatenate([np.asarray(x[3], float) for x in days])
+    hrs = np.concatenate([np.asarray(x[1].index.hour) for x in days])
+    win = (hrs >= site.peak_start_hr) & (hrs < site.peak_end_hr)
+    day_of = np.repeat(np.arange(len(days)), n_d)
+    mkeys = sorted({(d.year, d.month) for d, *_ in days})
+    mpos = {k: i for i, k in enumerate(mkeys)}
+    mon_of = np.array([mpos[(d.year, d.month)] for d, *_ in days])[day_of]
+    nM = len(mkeys)
+    ic, id_, ie, ig, is_ = (np.arange(N) + k * N for k in range(5))
+    iM = 5 * N + np.arange(nM); iK = iM + nM
+    nv = 5 * N + 2 * nM
+    t = np.arange(N)
+    lim = site.import_limit_mw
+    kfrac = 0.995 * min(1.0, (smax - smin) * hours * eta / (site.peak_end_hr - site.peak_start_hr))
+
+    lo = np.zeros(nv); hi = np.full(nv, np.inf)
+    hi[ic] = np.where(win & site.no_charge_in_window, 0.0, np.inf)
+    hi[ig] = lim
+    hi[is_] = np.maximum(L - lim, 0.0)
+    hi[iM] = lim
+    hi[iK] = [np.inf if (site.ra_commit and site.ra_rate(m_) > 0) else 0.0 for (_, m_) in mkeys]
+
+    prev = np.r_[N - 1, t[:-1]]
+    er = np.concatenate([t, t, t, t, N + t, N + t, N + t, N + t])
+    ec_ = np.concatenate([ig, ic, id_, is_, ie, ie[prev], ic, id_])
+    ev = np.concatenate([np.ones(N), -np.ones(N), np.ones(N), np.ones(N),
+                         np.ones(N), -np.ones(N), np.full(N, -eta * dt), np.full(N, dt / eta)])
+    Aeq = sparse.csr_matrix((ev, (er, ec_)), shape=(2 * N, nv))
+    beq = np.r_[L, np.zeros(N)]
+
+    R, C, V, PR, PV = [], [], [], [], []; k = 0
+    def add(rows, cols, vals):
+        R.append(np.asarray(rows)); C.append(np.asarray(cols)); V.append(np.asarray(vals, float))
+    def padd(rows, vals):
+        PR.append(np.asarray(rows)); PV.append(np.asarray(vals, float))
+    for idx in (ic, id_):                                   # c, d <= P
+        add(k + t, idx, np.ones(N)); padd(k + t, -np.ones(N)); k += N
+    add(k + t, ie, np.ones(N)); padd(k + t, np.full(N, -smax * hours)); k += N   # e <= smax E
+    add(k + t, ie, -np.ones(N)); padd(k + t, np.full(N, smin * hours)); k += N   # e >= smin E
+    if site.max_cycles_per_day is not None:                 # sum_day d dt <= cycles E
+        nd = len(days)
+        add(k + day_of, id_, np.full(N, dt)); padd(k + np.arange(nd), np.full(nd, -site.max_cycles_per_day * hours)); k += nd
+    add(k + t, ig, np.ones(N)); add(k + t, iM[mon_of], -np.ones(N)); k += N      # g <= M
+    w = np.where(win)[0]; rr = k + np.arange(len(w))                             # K <= d - c
+    add(rr, iK[mon_of[w]], np.ones(len(w))); add(rr, id_[w], -np.ones(len(w))); add(rr, ic[w], np.ones(len(w))); k += len(w)
+    rr = k + np.arange(nM)                                                       # K <= kfrac P
+    add(rr, iK, np.ones(nM)); padd(rr, np.full(nM, -kfrac)); k += nM
+    Aub = sparse.csr_matrix((np.concatenate(V), (np.concatenate(R), np.concatenate(C))), shape=(k, nv))
+    pcol = np.zeros(k); pcol[np.concatenate(PR)] = np.concatenate(PV)
+
+    obj = np.zeros(nv)
+    obj[ig] = lmp * dt
+    obj[is_] = site.voll * dt
+    obj[iM] = site.demand_charge_per_kw_month * 1000
+    obj[iK] = [-site.ra_rate(m_) * 1000 for (_, m_) in mkeys]
+    g0 = np.minimum(L, lim); s0 = L - g0                   # no-battery reference cost
+    M0 = np.array([g0[mon_of == j].max() for j in range(nM)])
+    c0 = float(np.sum(lmp * g0) * dt + site.voll * s0.sum() * dt + site.demand_charge_per_kw_month * 1000 * M0.sum())
+    return dict(Aeq=Aeq, beq=beq, Aub=Aub, pcol=pcol, lo=lo, hi=hi, obj=obj, nv=nv, N=N,
+                id_=id_, iK=iK, is_=is_, c0=c0, dt=dt)
+
+
+def size_lifetime(blocks, hours: float, site: Site, ec: Econ, p_max: float = 60.0) -> dict:
+    """Battery size (MW, duration fixed) that maximises lifetime NPV when load changes over the
+    life. `blocks` = list of (days, weight, aug_index): one representative year of dispatch per
+    block, weight = that block's share of the PV factor F (weights sum to 1), aug_index = which
+    augmentation purchase covers the fade during the block (0 = day-1 oversize, 1 = first top-up,
+    ...). All blocks share one P. Objective (annual-equivalent $, = -NPV/F + const):
+        sum_b weight_b x (energy + VOLL x unserved + demand charge - RA)_b
+        + sum_b fade_per_efc x MWh discharged_b x years_b x price_b / F       (augmentation)
+        + (capex_net / F + O&M + calendar-fade augmentation) x P
+    For constant load this is the same as size_year."""
+    F = pv_factor(ec)
+    co = sizing_coefficients(hours, ec)
+    N_ = max(int(ec.aug_interval_yr), 1)
+    pts = list(range(0, ec.years, N_))
+    yrs_in = [(pts[j + 1] if j + 1 < len(pts) else ec.years) - pts[j] for j in range(len(pts))]
+    def price(j):   # $ per MWh of added capacity, PV at start
+        if j == 0:
+            return ec.capex_per_kwh * 1000 * (1 - ec.itc)
+        k = pts[j]
+        return (aug_price(ec) * 1000 * cost_factor(ec.start_year + k, ec.cost_path, ec.start_year)
+                * ((1 + ec.inflation) / (1 + ec.discount)) ** k * ((1 - ec.itc) if ec.aug_itc else 1.0))
+    bl = [(_size_block(days, hours, site), wgt, j) for days, wgt, j in blocks]
+    offs = np.cumsum([0] + [b["nv"] for b, *_ in bl]); iP = int(offs[-1]); nv = iP + 1
+    obj = np.zeros(nv); lo = np.zeros(nv); hi = np.zeros(nv)
+    Aeqs, beqs, Aubs, c0 = [], [], [], 0.0
+    for (b, wgt, j), o in zip(bl, offs[:-1]):
+        sl = slice(o, o + b["nv"])
+        obj[sl] = wgt * b["obj"]
+        if ec.augment:   # wear: fade during this block, priced at the purchase that replaces it
+            obj[o + b["id_"]] += ec.fade_per_efc * yrs_in[j] * price(j) / F * b["dt"]
+        obj[o + b["id_"]] += wgt * site.degradation * b["dt"]
+        lo[sl], hi[sl] = b["lo"], b["hi"]
+        Aeqs.append(sparse.hstack([sparse.csr_matrix((b["Aeq"].shape[0], o)), b["Aeq"],
+                                   sparse.csr_matrix((b["Aeq"].shape[0], nv - o - b["nv"]))]))
+        beqs.append(b["beq"])
+        Aubs.append(sparse.hstack([sparse.csr_matrix((b["Aub"].shape[0], o)), b["Aub"],
+                                   sparse.csr_matrix((b["Aub"].shape[0], iP - o - b["nv"])),
+                                   sparse.csr_matrix(b["pcol"].reshape(-1, 1))]))
+        c0 += wgt * b["c0"]
+    per_mw = co["per_mw_yr"]           # capex/F + O&M + calendar-fade augmentation, per MW
+    obj[iP] = per_mw; hi[iP] = p_max
+    Aeq = sparse.vstack(Aeqs).tocsr(); Aub = sparse.vstack(Aubs).tocsr()
+    res = linprog(obj, A_ub=Aub, b_ub=np.zeros(Aub.shape[0]), A_eq=Aeq, b_eq=np.concatenate(beqs),
+                  bounds=list(zip(lo, hi)), method=SIZING_LP_METHOD)
+    if res.status != 0:
+        raise RuntimeError(f"sizing LP failed: {res.message}")
+    x = res.x; P = float(x[iP])
+    disc = [float(x[o + b["id_"]].sum() * b["dt"]) for (b, *_), o in zip(bl, offs[:-1])]
+    return dict(power_mw=P, hours=hours, energy_mwh=P * hours, npv_lp=F * (c0 - res.fun) / 1e6,
+                cycles=[d_ / max(P * hours, 1e-9) for d_ in disc],
+                unserved_mwh=[float(x[o + b["is_"]].sum() * b["dt"]) for (b, *_), o in zip(bl, offs[:-1])])
+
+
+def size_year(days, hours: float, site: Site, ec: Econ, p_max: float = 60.0) -> dict:
+    """Sizing LP for constant load: one dispatch year standing for every year of the life."""
+    # constant load: every augmentation interval has the same throughput, so one block with
+    # wear priced over all intervals (sizing_coefficients' phi) is exact and 3x smaller
+    F = pv_factor(ec)
+    co = sizing_coefficients(hours, ec)
+    b = _size_block(days, hours, site)
+    nv = b["nv"] + 1; iP = b["nv"]
+    obj = np.r_[b["obj"], co["per_mw_yr"]]
+    obj[b["id_"]] += (co["per_mwh_discharged"] + site.degradation) * b["dt"]
+    lo = np.r_[b["lo"], 0.0]; hi = np.r_[b["hi"], p_max]
+    Aub = sparse.hstack([b["Aub"], sparse.csr_matrix(b["pcol"].reshape(-1, 1))]).tocsr()
+    Aeq = sparse.hstack([b["Aeq"], sparse.csr_matrix((b["Aeq"].shape[0], 1))]).tocsr()
+    res = linprog(obj, A_ub=Aub, b_ub=np.zeros(Aub.shape[0]), A_eq=Aeq, b_eq=b["beq"],
+                  bounds=list(zip(lo, hi)), method=SIZING_LP_METHOD)
+    if res.status != 0:
+        raise RuntimeError(f"sizing LP failed: {res.message}")
+    x = res.x; P = float(x[iP])
+    return dict(power_mw=P, hours=hours, energy_mwh=P * hours, npv_lp=F * (b["c0"] - res.fun) / 1e6,
+                cycles=float(x[b["id_"]].sum() * b["dt"] / max(P * hours, 1e-9)),
+                ra_mw_avg=float(x[b["iK"]].mean()), unserved_mwh=float(x[b["is_"]].sum() * b["dt"]),
+                per_mw_yr=co["per_mw_yr"], wear_per_mwh=co["per_mwh_discharged"])
+
+
+def npv_from_row(row, site: Site, ec: Econ) -> float:
+    """NPV ($M) of one annual_summary row (cost-mode dispatch), RA valued at the site's prices."""
+    b = battery_from_name(row["battery"])
+    ra_val = (row["ra_mw_months_q3"] * site.ra_q3_per_kw_month + row["ra_mw_months_other"] * site.ra_other_per_kw_month) * 1000
+    v = npv(b, row["energy_savings_k$"] * 1000, row["avoided_unserved_mwh"], site, ec,
+            annual_demand_savings=row["demand_savings_k$"] * 1000, annual_ra_value=ra_val,
+            cycles_per_yr=row["cycles"])
+    return v["npv"] / 1e6
+
+
+# ----------------------------------------------------------------------------
+# Lifetime with load growth (one battery installed in start_year, no additions)
+# ----------------------------------------------------------------------------
+def growth_path(rate: float, ec: Econ, data_year: int = 2025, compound: bool = True) -> np.ndarray:
+    """Load multiplier for each operating year start_year .. start_year+years-1, relative to the
+    measured data year. compound: (1+r)^(y - data_year) (how EIA states average annual growth);
+    else linear 1 + r (y - data_year)."""
+    yrs = np.arange(ec.start_year, ec.start_year + ec.years) - data_year
+    return (1 + rate) ** yrs if compound else 1 + rate * yrs
+
+
+def lifetime_npv(rows: pd.DataFrame, bat: Battery, g_path, site: Site, ec: Econ, by_year=False) -> dict:
+    """Full-model lifetime NPV ($M) of one battery when load follows g_path (one multiplier per
+    operating year). rows: annual summary rows of this battery (cost-mode dispatch, savings vs No
+    BESS) at several growth levels covering g_path; each year's results are interpolated linearly
+    between levels. Augmentation follows the year-by-year throughput: the fade during each
+    top-up interval is bought at the start of that interval (day-1 oversize for the first).
+    by_year=True adds "by_year": nominal $ per operating year (escalated, undiscounted), for cash-flow
+    charts. Capex is in a row for the year before start; a top-up is in the row of the year it is
+    installed (paid at that year's start, as in the NPV)."""
+    rows = rows.sort_values("growth")
+    lv = rows.growth.values.astype(float)
+    g = np.asarray(g_path, float)
+    if g.min() < lv.min() - 1e-9 or g.max() > lv.max() + 1e-9:
+        raise ValueError(f"growth path {g.min():.3f}-{g.max():.3f} outside dispatch levels {lv.min()}-{lv.max()}")
+    f = lambda c: np.interp(g, lv, rows[c].values.astype(float))
+    energy, demand = f("energy_savings_k$") * 1e3, f("demand_savings_k$") * 1e3
+    ra = (f("ra_mw_months_q3") * site.ra_q3_per_kw_month + f("ra_mw_months_other") * site.ra_other_per_kw_month) * 1e3
+    rel = f("avoided_unserved_mwh") * site.voll if ec.voll_counts else 0 * energy
+    cyc = f("cycles")
+    E, P = bat.energy_mwh, bat.power_mw
+    t = np.arange(1, ec.years + 1)
+    disc = (1 + ec.inflation) ** (t - 1) / (1 + ec.discount) ** t
+    om = P * 1000 * om_rate(ec)
+    pv = dict(energy=np.sum(energy * disc), demand=np.sum(demand * disc), ra=np.sum(ra * disc),
+              reliability=np.sum(rel * disc), om=-om * disc.sum())
+    capex = E * 1000 * ec.capex_per_kwh + P * 1000 * ec.capex_per_kw
+    aug_pv, oversize = 0.0, 0.0
+    aug_nom = np.zeros(ec.years)                          # nominal top-up spend, by operating year
+    if ec.augment:
+        fade = (ec.fade_per_efc * cyc + ec.fade_calendar_per_yr) * E          # MWh lost each year
+        N = max(int(ec.aug_interval_yr), 1)
+        pts = list(range(0, ec.years, N))
+        for j, k in enumerate(pts):
+            k1 = pts[j + 1] if j + 1 < len(pts) else ec.years
+            mwh = fade[k:k1].sum()
+            if k == 0:
+                oversize = mwh * 1000 * ec.capex_per_kwh
+            else:
+                real = (mwh * 1000 * aug_price(ec) * cost_factor(ec.start_year + k, ec.cost_path, ec.start_year)
+                        * ((1 - ec.itc) if ec.aug_itc else 1.0))
+                aug_pv += real * ((1 + ec.inflation) / (1 + ec.discount)) ** k
+                aug_nom[k] = real * (1 + ec.inflation) ** k       # paid at the start of operating year k+1
+    capex_net = (capex + oversize) * (1 - ec.itc)
+    pv.update(capex=-capex_net, augmentation=-aug_pv)
+    out = dict(npv=sum(pv.values()) / 1e6, **{f"pv_{k}": v / 1e6 for k, v in pv.items()},
+               g_start=float(g[0]), g_end=float(g[-1]), cycles_avg=float(cyc.mean()))
+    if by_year:
+        esc = (1 + ec.inflation) ** (t - 1)
+        yrs = pd.DataFrame(dict(year=ec.start_year + t - 1, load_x=g, energy=energy * esc, demand=demand * esc,
+                                ra=ra * esc, reliability=rel * esc, om=-om * esc, augmentation=-aug_nom,
+                                capex=0.0))
+        cap = pd.DataFrame([dict(year=ec.start_year - 1, load_x=np.nan, energy=0, demand=0, ra=0, reliability=0,
+                                 om=0, augmentation=0, capex=-capex_net)])
+        yrs = pd.concat([cap, yrs], ignore_index=True)
+        yrs["net"] = yrs[["energy", "demand", "ra", "reliability", "om", "augmentation", "capex"]].sum(axis=1)
+        out["by_year"] = yrs
+    return out

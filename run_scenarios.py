@@ -69,52 +69,10 @@ for gscale in growth:
         d, _ = m.run_period(yr, pr, b, site, mode="cost", load_scale=gscale)
         d["growth"] = gscale
         daily_all.append(d)
-        # B-20 max-demand charge: highest 15-min import in each calendar month
-        mon_peak = d.groupby(pd.to_datetime(d.date).dt.to_period("M")).day_peak_mw.max()
-        demand_M = mon_peak.sum() * 1000 * site.demand_charge_per_kw_month / 1e6
-        # RA credit: MW held through 4-9 PM on EVERY day of the month (min over days)
-        K = m.ra_commit_mw(b, site) if site.ra_commit else 0.0
-        if b.power_mw > 0:
-            gm = d.groupby(pd.to_datetime(d.date).dt.to_period("M"))
-            ra_mon = np.minimum(gm.ra_window_min_mw.min(), gm.ra_commit_mw.max())
-        else:
-            ra_mon = pd.Series(0.0, index=mon_peak.index)
-        q3 = ra_mon.index.month.isin([7, 8, 9])
-        summ = dict(
-            growth=gscale, battery=b.name, days=len(d),
-            energy_cost_M=d.energy_cost.sum() / 1e6,
-            # 4-9 PM draw in the COST-objective run (not a peak-reduction metric; see peakobj_*)
-            costrun_max_peak_window_mw=d.peak_window_mw.max(),
-            costrun_mean_peak_window_mw=d.peak_window_mw.mean(),
-            window_mwh=d.window_mwh.sum(),
-            unserved_mwh=d.unserved_mwh.sum(),
-            unserved_cost_M=d.unserved_cost.sum() / 1e6,      # unserved MWh x VOLL
-            mean_monthly_demand_mw=mon_peak.mean(),
-            demand_charge_M=demand_M,                         # B-20 delivery max-demand charge
-            ra_commit_max_mw=K,                              # most the battery could hold 4-9 PM
-            ra_mw_avg=float(ra_mon.mean()),                  # MW actually committed, monthly avg
-            ra_mw_months_q3=float(ra_mon[q3].sum()),          # sum of credited MW, Jul-Sep
-            ra_mw_months_other=float(ra_mon[~q3].sum()),      # sum of credited MW, other months
-            total_cost_M=d.total_cost.sum() / 1e6 + demand_M, # energy + unserved at VOLL + demand charge
-            days_with_shed=int((d.unserved_mwh > 1e-6).sum()),
-            hours_load_over_limit=d.hours_over_limit_nobess.sum(),
-            cycles=d.discharged_mwh.sum() / max(b.energy_mwh, 1e-9) if b.power_mw else 0,
-            emissions_kt=d.emissions_t.sum() / 1000,
-            emissions_served_kt=d.emissions_served_t.sum() / 1000,     # unserved load counted at MOER
-            moer_charging=d.charge_co2_t.sum() * 1000 / max(d.charged_mwh.sum(), 1e-9) if b.power_mw else np.nan,
-            moer_discharging=d.discharge_co2_t.sum() * 1000 / max(d.discharged_mwh.sum(), 1e-9) if b.power_mw else np.nan,
-        )
+        summ = m.annual_summary_row(d, b, site, gscale)
         if base is None:
             base = summ
-        summ["energy_savings_k$"] = (base["energy_cost_M"] - summ["energy_cost_M"]) * 1000
-        summ["avoided_unserved_mwh"] = base["unserved_mwh"] - summ["unserved_mwh"]
-        summ["demand_savings_k$"] = (base["demand_charge_M"] - summ["demand_charge_M"]) * 1000
-        # energy_savings_k$ alone is understated when the battery serves load that No BESS
-        # shed (it has to buy that energy); total_savings_k$ = energy savings + avoided VOLL
-        summ["total_savings_k$"] = (base["total_cost_M"] - summ["total_cost_M"]) * 1000
-        # avoided CO2 with unserved load counted at the marginal rate (like-for-like)
-        summ["avoided_emissions_t"] = (base["emissions_served_kt"] - summ["emissions_served_kt"]) * 1000
-        rows.append(summ)
+        rows.append(m.add_savings(summ, base))
 annual = pd.DataFrame(rows)
 
 # ---------------------------------------------------------------- 1b. peak reduction

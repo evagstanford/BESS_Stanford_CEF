@@ -1,0 +1,300 @@
+"""
+Charts for the finalist batteries (default 15 MW x 8h and 34 MW x 4h, from lifetime.py):
+
+  1. demand_vs_battery.png  how far campus load rises above the 54 MW import limit each year
+                            2027-2041 (EIA growth range), against each battery's MW and usable MWh
+  2. dispatch_year.png      a full year of dispatch at the last year's load (2041, middle rate):
+                            battery charge/discharge by day and hour, plus each month's peak import
+  3. heatday.png            the extreme heat day (default 2022-09-06) at actual load and at 2041
+                            load: load, grid import, battery, unserved load; that day's savings
+  4. savings_by_year.png    nominal savings per year by stream, capex, top-ups and payback year
+
+usage:
+  python finalists.py --load "../261111 Electric Load Data Request.xlsx" --out results_finalists_2025
+
+Lifetime numbers reuse the cached annual runs (--cache); the year-long dispatch series for charts
+2 and 3 are solved here (one year LP per battery and load level, in parallel).
+Outputs (in --out): the four PNGs, heatday_savings.csv, savings_by_year.csv, demand_vs_battery.csv
+"""
+import argparse, os
+import concurrent.futures as cf
+import multiprocessing as mp
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+import bess_model as m
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--load", required=True)
+ap.add_argument("--year", type=int, default=2025, help="price/load year for the lifetime and year charts")
+ap.add_argument("--heat-day", default="2022-09-06")
+ap.add_argument("--batteries", default="15 MW x 8h,34 MW x 4h")
+ap.add_argument("--rates", default="0.009,0.0125,0.016")
+ap.add_argument("--levels", default="1.0,1.1,1.2,1.25,1.3")
+ap.add_argument("--cache", default="results_sweep_2025/sweep_annual.csv")
+ap.add_argument("--workers", type=int, default=None)
+ap.add_argument("--out", default="results_finalists_2025")
+
+INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
+BAT_COL = ["#00b894", "#6a4ce2", "#f2a600"]          # finalists (categorical slots 3, 7, 4)
+NB_COL = "#8c8c8c"
+DIS, CHG, SHED = "#257de0", "#ec4647", "#f2a600"      # discharge, charge, unserved
+STREAMS = [("energy", "energy (LMP)", "#257de0"), ("demand", "B-20 demand charge", "#6a4ce2"),
+           ("ra", "avoided RA", "#00b894"), ("reliability", "avoided unserved load (at VOLL, not a bill saving)", "#f2a600"),
+           ("om", "O&M", "#f47230"), ("augmentation", "augmentation top-ups", "#ee7fac")]
+plt.rcParams.update({"font.size": 9, "axes.edgecolor": INK2, "axes.labelcolor": INK,
+                     "xtick.color": INK2, "ytick.color": INK2, "axes.titlecolor": INK})
+
+_W = {}
+
+
+def _init(frames, site):
+    _W.update(frames=frames, site=site)
+
+
+def _run(task):
+    year, scale, name = task
+    yr, pr = _W["frames"][year]
+    d, ser = m.run_period(yr, pr, m.battery_from_name(name), _W["site"], mode="cost",
+                          load_scale=scale, keep_series=True)
+    return task, d, ser
+
+
+def style(ax):
+    ax.grid(color=GRID, lw=.6); ax.set_axisbelow(True)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+
+
+def main():
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    site, ec = m.Site(), m.Econ()
+    lim = site.import_limit_mw
+    names = [s.strip() for s in a.batteries.split(",")]
+    bats = [m.battery_from_name(n) for n in names]
+    col = dict(zip(names, BAT_COL)); col["No BESS"] = NB_COL
+    rates = [float(r) for r in a.rates.split(",")]
+    mid = rates[len(rates) // 2]
+    levels = [round(float(x), 6) for x in a.levels.split(",")]
+    years = np.arange(ec.start_year, ec.start_year + ec.years)
+    gp = {r: m.growth_path(r, ec, a.year) for r in rates}
+    g_last = float(gp[mid][-1])
+    hday = pd.Timestamp(a.heat_day)
+
+    df = m.load_stanford_file(a.load)
+    frames = {}
+    for y in sorted({a.year, hday.year}):
+        co2 = f"data/moer_{y}_pge.csv"
+        pr = m.load_prices(f"data/lmp_{y}_dlap.csv", df.index, co2 if os.path.exists(co2) else None)
+        frames[y] = (df.loc[str(y)], pr)
+
+    # ------------------------------------------------------------ year-long dispatch series
+    tasks = [(a.year, g_last, n) for n in ["No BESS"] + names]
+    tasks += [(hday.year, s, n) for s in (1.0, g_last) for n in ["No BESS"] + names]
+    workers = a.workers or m.default_workers(0.6)
+    print(f"{len(tasks)} year-long runs on {workers} processes ...", flush=True)
+    R = {}
+    with cf.ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("spawn"),
+                                initializer=_init, initargs=(frames, site)) as ex:
+        for f in cf.as_completed([ex.submit(_run, t) for t in tasks]):
+            t, d, ser = f.result()
+            R[t] = (d, ser)
+            print(f"  {t[0]} x{t[1]:.3f} {t[2]} done", flush=True)
+
+    # ------------------------------------------------------------ 1. rising demand vs battery
+    def excess(year, scale):
+        """Max MW above the limit, and the worst day's MWh above it, for load x scale."""
+        days = m.collect_days(*frames[year], load_scale=scale)
+        ex = [np.maximum(L - lim, 0) for _, _, L, _ in days]
+        return max(e.max() for e in ex), max(e.sum() * 0.25 for e in ex)
+
+    rows = []
+    for wy in sorted({a.year, hday.year}):
+        for r in rates if wy == a.year else [mid]:
+            for y, g in zip(years, gp[r]):
+                mw, mwh = excess(wy, g)
+                rows.append(dict(weather=wy, rate=r, year=y, load_x=g, peak_over_limit_mw=mw, worst_day_mwh_over=mwh))
+    dem = pd.DataFrame(rows)
+    dem.round(3).to_csv(f"{a.out}/demand_vs_battery.csv", index=False)
+
+    cache = pd.read_csv(a.cache)
+    cache = cache[cache.growth.round(6).isin(levels)]
+    unserved = {}
+    for n in names:
+        rb = cache[cache.battery == n].drop_duplicates("growth").sort_values("growth")
+        unserved[n] = max(np.interp(gp[r], rb.growth, rb.unserved_mwh).max() for r in rates)
+
+    usable = {b.name: (b.soc_max - b.soc_min) * b.energy_mwh * np.sqrt(b.rte) for b in bats}
+    fig, axs = plt.subplots(1, 2, figsize=(12, 4.6))
+    for ax, key, cap, ylab in ((axs[0], "peak_over_limit_mw", {b.name: b.power_mw for b in bats},
+                                "MW above the 54 MW import limit"),
+                               (axs[1], "worst_day_mwh_over", usable, "MWh above the limit on the worst day")):
+        w = dem[dem.weather == a.year]
+        lo_, hi_ = (w[w.rate == rates[0]].set_index("year")[key], w[w.rate == rates[-1]].set_index("year")[key])
+        ax.fill_between(years, lo_.values, hi_.values, color="#b6d5f8", lw=0,
+                        label=f"{a.year} weather, {rates[0]:.1%}-{rates[-1]:.1%}/yr growth")
+        ax.plot(years, w[w.rate == mid][key].values, color="#1757ac", lw=2, label=f"{a.year} weather, {mid:.2%}/yr")
+        if hday.year != a.year:
+            h = dem[dem.weather == hday.year]
+            ax.plot(years, h[key].values, color="#1757ac", lw=1.6, ls="--", label=f"{hday.year} heat-wave weather, {mid:.2%}/yr")
+        for b in bats:
+            ax.axhline(cap[b.name], color=col[b.name], lw=2)
+            ax.text(years[0] + 0.1, cap[b.name], f" {b.name}: {cap[b.name]:.0f} {'MW' if 'MW above' in ylab else 'MWh usable'}",
+                    va="bottom", ha="left", fontsize=8.5, color=INK)
+        ax.set_ylabel(ylab); ax.set_xlim(years[0], years[-1]); ax.set_ylim(0, max(cap.values()) * 1.18)
+        style(ax)
+    axs[0].set_title("Peak load above the limit: the battery's MW must cover it", loc="left", fontsize=10)
+    axs[1].set_title("Worst day's energy above the limit: the battery's MWh must cover it", loc="left", fontsize=10)
+    axs[0].legend(loc="center left", bbox_to_anchor=(0, 0.6), frameon=False, fontsize=8)
+    msg = ", ".join(f"{n} {unserved[n]:.1f} MWh" for n in names)
+    fig.suptitle("Both finalists cover the projected growth in campus load through 2041", x=0.01, ha="left", fontsize=12)
+    fig.text(0.01, 0.875, f"Full model, {a.year} weather, all three EIA rates: most unserved load in any year = {msg}.\n"
+             f"Usable MWh = 90% state-of-charge window x discharge efficiency; augmentation keeps it at nameplate.",
+             fontsize=8, color=INK2)
+    fig.tight_layout(rect=(0, 0, 1, 0.885))
+    fig.savefig(f"{a.out}/demand_vs_battery.png", dpi=160); plt.close(fig)
+
+    # ------------------------------------------------------------ 2. a year of dispatch
+    cmap = LinearSegmentedColormap.from_list("div", ["#b8312f", "#f08b8b", "#efefef", "#84b9f3", "#1757ac"])
+    fig = plt.figure(figsize=(12, 3.0 * len(names) + 3.4))
+    gs_ = fig.add_gridspec(len(names) + 1, 2, width_ratios=[40, 1], height_ratios=[1] * len(names) + [1.05], hspace=.45, wspace=.03)
+    for i, n in enumerate(names):
+        ser = R[(a.year, g_last, n)][1]
+        net = (ser.discharge - ser.charge)
+        grid = net.groupby([net.index.normalize(), net.index.hour + net.index.minute / 60]).mean().unstack()
+        ax = fig.add_subplot(gs_[i, 0]); cax = fig.add_subplot(gs_[i, 1])
+        P = m.battery_from_name(n).power_mw
+        x = mdates.date2num(grid.index)
+        im = ax.pcolormesh(np.r_[x, x[-1] + 1], np.r_[grid.columns.values, 24], grid.T.values, cmap=cmap,
+                           norm=TwoSlopeNorm(0, -P, P), shading="flat", rasterized=True)
+        ax.axhline(16, color=INK, lw=.7, ls=":"); ax.axhline(21, color=INK, lw=.7, ls=":")
+        ax.set_yticks([0, 6, 12, 18, 24]); ax.set_yticklabels(["0:00", "6:00", "12:00", "18:00", "24:00"])
+        ax.invert_yaxis(); ax.set_ylabel("time of day")
+        ax.xaxis_date(); ax.xaxis.set_major_locator(mdates.MonthLocator()); ax.xaxis.set_major_formatter(mdates.DateFormatter("%b"))
+        cyc = R[(a.year, g_last, n)][0].discharged_mwh.sum() / m.battery_from_name(n).energy_mwh
+        ax.set_title(f"{n}: net battery power ({cyc:.0f} full cycles/yr)", loc="left", fontsize=10)
+        cb = fig.colorbar(im, cax=cax); cb.set_label("MW (+ discharge, - charge)", fontsize=8); cb.outline.set_visible(False)
+    ax = fig.add_subplot(gs_[len(names), 0])
+    for n in ["No BESS"] + names:
+        d = R[(a.year, g_last, n)][0]
+        mp_ = d.assign(month=pd.to_datetime(d.date).dt.to_period("M")).groupby("month").day_peak_mw.max()
+        ax.plot(mp_.index.to_timestamp() + pd.Timedelta(days=14), mp_.values, "-o", ms=5, lw=2, color=col[n],
+                mec="white", mew=1, label="no battery" if n == "No BESS" else n)
+    ax.axhline(lim, color=INK, lw=1, ls="--"); ax.text(ax.get_xlim()[0], lim, " 54 MW import limit", va="bottom", fontsize=8, color=INK)
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b")); ax.xaxis.set_major_locator(mdates.MonthLocator())
+    ax.set_ylabel("monthly peak import (MW)")
+    ax.set_title("Monthly peak grid import, which sets the B-20 demand charge (no battery: load above 54 MW is shed;\n"
+                 "34 MW x 4h raises some winter peaks because recharging for RA outweighs the demand charge there)",
+                 loc="left", fontsize=10)
+    ax.legend(frameon=False, ncol=3, fontsize=8, loc="lower center"); style(ax)
+    fig.suptitle(f"A year of dispatch at 2041 load ({a.year} weather x{g_last:.2f}, {mid:.2%}/yr growth)",
+                 x=0.01, ha="left", fontsize=12)
+    fig.text(0.01, 0.93, "Blue = discharging, red = charging; dotted lines mark 4-9 PM. The battery discharges through every 4-9 PM window to "
+             "hold its RA commitment and recharges overnight or midday when prices are low.", fontsize=8, color=INK2)
+    fig.savefig(f"{a.out}/dispatch_year.png", dpi=150, bbox_inches="tight"); plt.close(fig)
+
+    # ------------------------------------------------------------ 3. the heat day
+    scales = [(1.0, f"actual {hday.year} load"), (g_last, f"2041 load (x{g_last:.2f}, {mid:.2%}/yr)")]
+    rows = []
+    fig, axs = plt.subplots(len(names) + 1, 2, figsize=(12, 2.7 * (len(names) + 1) + 1.0), sharex=True, sharey=True)
+    for j, (s, lab) in enumerate(scales):
+        nb_d = R[(hday.year, s, "No BESS")][0]
+        nb_day = nb_d[pd.to_datetime(nb_d.date).dt.normalize() == hday].iloc[0]
+        month = pd.to_datetime(nb_d.date).dt.to_period("M") == hday.to_period("M")
+        nb_mpeak = nb_d[month].day_peak_mw.max()
+        for i, n in enumerate(["No BESS"] + names):
+            d, ser = R[(hday.year, s, n)]
+            day = d[pd.to_datetime(d.date).dt.normalize() == hday].iloc[0]
+            z = ser.loc[str(hday.date())]
+            t = z.index
+            ax = axs[i, j]
+            ax.axvspan(t[0].normalize() + pd.Timedelta(hours=16), t[0].normalize() + pd.Timedelta(hours=21),
+                       color="#fff1c9", lw=0, zorder=0)
+            served = z.grid + z.discharge - z.charge
+            ax.fill_between(t, z.grid, z.grid + z.discharge, color=DIS, alpha=.45, lw=0, step="post", zorder=1)
+            ax.fill_between(t, z.grid - z.charge, z.grid, color=CHG, alpha=.45, lw=0, step="post", zorder=1)
+            if z.unserved.sum() > 0:
+                ax.fill_between(t, z.load - z.unserved, z.load, facecolor=SHED, edgecolor=INK, hatch="////",
+                                lw=0, alpha=.8, step="post", zorder=2)
+            ax.step(t, z.load, where="post", color=NB_COL, lw=1.4, zorder=3)
+            ax.step(t, z.grid, where="post", color=INK, lw=1.8, zorder=4)
+            ax.axhline(lim, color=INK, ls="--", lw=.9)
+            mpeak = d[month].day_peak_mw.max()
+            r = dict(load=lab, battery=n, peak_load_mw=z.load.max(), peak_import_mw=z.grid.max(),
+                     unserved_mwh=day.unserved_mwh, energy_cost_k=day.energy_cost / 1e3,
+                     day_savings_energy_k=(nb_day.energy_cost - day.energy_cost) / 1e3,
+                     day_savings_unserved_k=(nb_day.unserved_mwh - day.unserved_mwh) * site.voll / 1e3,
+                     month_peak_mw=mpeak,
+                     month_demand_savings_k=(nb_mpeak - mpeak) * 1000 * site.demand_charge_per_kw_month / 1e3)
+            rows.append(r)
+            if n == "No BESS":
+                ttl = (f"No battery: peak load {r['peak_load_mw']:.1f} MW"
+                       + (f", {r['unserved_mwh']:.0f} MWh shed (\\${r['unserved_mwh'] * site.voll / 1e6:.2f}M at VOLL)"
+                          if r["unserved_mwh"] > 0.05 else ", no load shed"))
+            else:
+                sav = r["day_savings_energy_k"] + r["day_savings_unserved_k"]
+                ttl = (f"{n}: peak import {r['peak_import_mw']:.1f} MW, day saves \\${sav:,.0f}k"
+                       + (f" (\\${r['day_savings_unserved_k']:,.0f}k is avoided shedding)" if r["day_savings_unserved_k"] > 0.5 else "")
+                       + (f"\n+ \\${r['month_demand_savings_k']:,.0f}k off the {hday:%B} demand charge"
+                          if r["month_demand_savings_k"] > 0.5 else f"\nno change to the {hday:%B} demand charge (peak at the 54 MW limit)"))
+            ax.set_title(ttl, loc="left", fontsize=8.5)
+            ax.set_ylabel("MW"); style(ax)
+        axs[0, j].annotate(lab, xy=(0, 1.22), xycoords="axes fraction", fontsize=10.5, fontweight="bold", color=INK)
+    for ax in axs[-1]:
+        ax.xaxis.set_major_locator(mdates.HourLocator(byhour=range(0, 25, 3)))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
+    handles = [Line2D([], [], color=NB_COL, lw=1.4, label="campus load"), Line2D([], [], color=INK, lw=1.8, label="grid import"),
+               Patch(color=DIS, alpha=.45, label="battery discharge"), Patch(color=CHG, alpha=.45, label="battery charge"),
+               Patch(facecolor=SHED, edgecolor=INK, hatch="////", label="unserved load"),
+               Line2D([], [], color=INK, ls="--", lw=.9, label="54 MW import limit"),
+               Patch(color="#fff1c9", label="4-9 PM window")]
+    fig.legend(handles=handles, loc="upper center", ncol=7, frameon=False, fontsize=8, bbox_to_anchor=(0.5, 0.955))
+    fig.suptitle(f"Heat day {hday:%B %-d, %Y}: dispatch and savings", x=0.01, ha="left", fontsize=12)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.savefig(f"{a.out}/heatday.png", dpi=150); plt.close(fig)
+    hs = pd.DataFrame(rows)
+    hs.round(2).to_csv(f"{a.out}/heatday_savings.csv", index=False)
+    print(hs.round(1).to_string(index=False))
+
+    # ------------------------------------------------------------ 4. savings by year
+    fig, axs = plt.subplots(1, len(names), figsize=(6.2 * len(names), 4.8), sharey=True)
+    axs = np.atleast_1d(axs)
+    out = []
+    for ax, b in zip(axs, bats):
+        rb = cache[cache.battery == b.name].drop_duplicates("growth")
+        life = m.lifetime_npv(rb, b, gp[mid], site, ec, by_year=True)
+        y = life["by_year"]; y["battery"] = b.name; out.append(y)
+        op = y[y.year >= ec.start_year]
+        up = np.zeros(len(op)); dn = np.zeros(len(op))
+        for k, lab, c in STREAMS:
+            v = op[k].values / 1e6
+            ax.bar(op.year, np.clip(v, 0, None), bottom=up, color=c, edgecolor="white", lw=1, width=.8, label=lab)
+            ax.bar(op.year, np.clip(v, None, 0), bottom=dn, color=c, edgecolor="white", lw=1, width=.8)
+            up += np.clip(v, 0, None); dn += np.clip(v, None, 0)
+        cum = y.net.cumsum()
+        pb = y.year[cum >= 0]
+        payback = f"pays back in {int(pb.iloc[0])}" if len(pb) else "no payback in 15 yr"
+        ax.axhline(0, color=INK, lw=.8); style(ax); ax.grid(axis="x", visible=False)
+        ax.set_title(f"{b.name}: capex ${-y.capex.sum() / 1e6:.1f}M in 2027, {payback} (nominal)\n"
+                     f"lifetime NPV ${life['npv']:.1f}M", loc="left", fontsize=9.5)
+        ax.set_xticks(op.year[::2])
+    axs[0].set_ylabel("savings per year, nominal \\$M")
+    h, l = axs[0].get_legend_handles_labels()
+    fig.legend(h[:len(STREAMS)], l[:len(STREAMS)], loc="upper center", ncol=6, frameon=False, fontsize=8, bbox_to_anchor=(0.5, 0.925))
+    fig.suptitle(f"What Stanford saves each year, {mid:.2%}/yr load growth ({a.year} prices, escalated {ec.inflation:.1%}/yr)",
+                 x=0.01, ha="left", fontsize=12)
+    fig.tight_layout(rect=(0, 0, 1, 0.86))
+    fig.savefig(f"{a.out}/savings_by_year.png", dpi=160); plt.close(fig)
+    pd.concat(out).round(0).to_csv(f"{a.out}/savings_by_year.csv", index=False)
+    print("done ->", a.out)
+
+
+if __name__ == "__main__":
+    main()
