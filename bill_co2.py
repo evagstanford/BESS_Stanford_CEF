@@ -25,7 +25,7 @@ usage:
   python bill_co2.py --load "../261111 Electric Load Data Request.xlsx" --out results_bill_2025
 
 Outputs (in --out): bill_by_year.csv, bill_totals.csv (one block per growth_rate), bill_by_year.png,
-                    bill_growth.png;
+                    bill_growth.png, voll.png (outage cost at VOLL and total value);
                     with MOER: co2_annual.csv (cache), co2_by_year.csv, co2_totals.csv, co2_by_year.png
 """
 import argparse, os
@@ -135,6 +135,11 @@ def bill(cache, names, g, site, ec):
     nbt = tot.set_index("case").loc["No BESS"]
     tot["saving_vs_no_battery_15yr_M"] = nbt.total_15yr_M - tot.total_15yr_M
     tot["saving_vs_no_battery_pv_M"] = nbt.total_pv_M - tot.total_pv_M
+    # avoided outage cost (unserved load at VOLL) is outside the bill; total value = bill saving + it
+    tot["avoided_outage_15yr_M"] = nbt.outage_cost_voll_15yr_M - tot.outage_cost_voll_15yr_M
+    tot["avoided_outage_pv_M"] = nbt.outage_cost_voll_pv_M - tot.outage_cost_voll_pv_M
+    tot["total_value_15yr_M"] = tot.saving_vs_no_battery_15yr_M + tot.avoided_outage_15yr_M
+    tot["total_value_pv_M"] = tot.saving_vs_no_battery_pv_M + tot.avoided_outage_pv_M
     return out, tot
 
 
@@ -227,6 +232,60 @@ def growth_chart(tot, names, col, ec, year, path):
     fig.savefig(path, dpi=160); plt.close(fig)
 
 
+GROWTH_COL = ["#c9c9c9", "#9fc6f0", "#257de0", "#1757ac"]     # 0 % gray, then light -> dark blue
+SHED = "#f2a600"
+
+
+def voll_chart(by, tot, names, col, site, ec, year, path):
+    """Left: outage cost with no battery per year, by growth case. Right: 15-yr total value per
+    finalist = bill saving + avoided outage cost."""
+    rates = sorted(tot.growth_rate.unique())
+    gcol = dict(zip(rates, GROWTH_COL[-len(rates):] if len(rates) <= len(GROWTH_COL) else None))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12.5, 5.0), gridspec_kw=dict(width_ratios=[1, 1.15]))
+    for r in rates:
+        d = by[(by.growth_rate == r) & (by.case == "No BESS")]
+        a1.plot(d.year, d.outage_cost_voll / 1e6, "-o", ms=4.5, lw=2, color=gcol[r], mec="white", mew=1)
+        t = tot[(tot.growth_rate == r) & (tot.case == "No BESS")].iloc[0]
+        lab = f"{r:.2%}/yr: " + (f"{t.unserved_mwh_15yr:,.0f} MWh, ${t.outage_cost_voll_15yr_M:.1f}M"
+                                  if t.unserved_mwh_15yr > 1 else "no load shed")
+        a1.annotate(lab, (d.year.iloc[-1], d.outage_cost_voll.iloc[-1] / 1e6), xytext=(6, 0),
+                    textcoords="offset points", va="center", fontsize=8, color=INK)
+    shed_b = tot[(tot.case != "No BESS")].unserved_mwh_15yr.max()
+    a1.text(.02, .97, "With either finalist:\n" + ("no load shed in any year or growth case" if shed_b < 1
+                                                   else f"up to {shed_b:,.0f} MWh shed"),
+            transform=a1.transAxes, va="top", fontsize=8.5, color=INK)
+    a1.set_xlim(right=a1.get_xlim()[1] + 4.2)
+    a1.set_xticks(by.year.unique()[::2]); style(a1)
+    a1.set_ylabel("outage cost per year, nominal $M")
+    a1.set_title(f"No battery: load shed at the 54 MW limit x VOLL (${site.voll:,.0f}/MWh)", loc="left", fontsize=10)
+    w = 0.36
+    xt, xl = [], []
+    for i, r in enumerate(rates):
+        T = tot[tot.growth_rate == r].set_index("case")
+        for j, n in enumerate(names):
+            x = i + (j - (len(names) - 1) / 2) * (w + .04)
+            b, o = T.loc[n, "saving_vs_no_battery_15yr_M"], T.loc[n, "avoided_outage_15yr_M"]
+            a2.bar(x, b, color=col[n], edgecolor="white", lw=1.2, width=w)
+            a2.bar(x, o, bottom=b, facecolor=SHED, edgecolor="white", hatch="////", lw=1.2, width=w)
+            a2.text(x, b + o + 1, f"${b + o:.0f}M", ha="center", va="bottom", fontsize=8, color=INK)
+        xt.append(i); xl.append(f"{r:.2%}/yr" + ("\n(no growth)" if r == 0 else ""))
+    a2.set_xticks(xt); a2.set_xticklabels(xl); style(a2); a2.grid(axis="x", visible=False)
+    a2.set_ylabel("15-year value vs no battery, nominal $M")
+    a2.set_ylim(top=a2.get_ylim()[1] * 1.08)
+    a2.set_title("Total value = bill saving + avoided outage cost", loc="left", fontsize=10)
+    from matplotlib.patches import Patch
+    h = [Patch(color=col[n], label=f"{n}: bill saving") for n in names]
+    h.append(Patch(facecolor=SHED, edgecolor="white", hatch="////", label="avoided outage cost (VOLL)"))
+    a2.legend(handles=h, frameon=False, fontsize=8, loc="upper left")
+    fig.suptitle(f"Value of lost load: what the battery avoids beyond the bill (2027-2041, {year} weather, "
+                 f"escalated {ec.inflation:.1%}/yr)", x=0.01, ha="left", fontsize=12)
+    fig.text(0.01, 0.905, "VOLL is the cost of an outage to campus, not money paid to a utility, so it is kept out of the bill. "
+             "Shedding grows quickly with load: the battery's value moves from the bill to reliability.",
+             fontsize=8, color=INK2)
+    fig.tight_layout(rect=(0, 0, 1, 0.89))
+    fig.savefig(path, dpi=160); plt.close(fig)
+
+
 def co2(rows, names, g, years, year, decline):
     f = (1 - decline) ** (years - year)                   # MOER scaling by calendar year
     out = []
@@ -306,6 +365,7 @@ def main():
     bill_chart(by[by.growth_rate == a.rate], tot[tot.growth_rate == a.rate], names, col, a.rate, ec, a.year,
                f"{a.out}/bill_by_year.png")
     growth_chart(tot, names, col, ec, a.year, f"{a.out}/bill_growth.png")
+    voll_chart(by, tot, names, col, site, ec, a.year, f"{a.out}/voll.png")
     print(tot[["growth_rate", "case", "energy_15yr_M", "demand_15yr_M", "battery_payment_15yr_M", "om_topups_15yr_M",
                "ra_credit_15yr_M", "total_15yr_M", "saving_vs_no_battery_15yr_M", "saving_vs_no_battery_pv_M",
                "unserved_mwh_15yr", "outage_cost_voll_15yr_M"]].round(2).to_string(index=False))

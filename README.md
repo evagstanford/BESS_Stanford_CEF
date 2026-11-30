@@ -283,7 +283,7 @@ top-ups, payback). Lifetime values come from the cache; the dispatch series are 
 2027–2041 with and without each finalist (energy + B-20 demand charge + battery cost − avoided RA credit; capex as a
 level 5 %, 15-yr loan payment; top-ups in their year), with 15-yr totals undiscounted and in present value
 (`bill_by_year.csv`, `bill_totals.csv`, `bill_by_year.png`). Every growth case in `--rates` (default 0 % plus the
-EIA 0.9 / 1.25 / 1.6 %/yr) is computed; `bill_growth.png` splits each case's 15-yr saving by component. Avoided unserved load at VOLL is kept out of the bill
+EIA 0.9 / 1.25 / 1.6 %/yr) is computed; `bill_growth.png` splits each case's 15-yr saving by component, and `voll.png` shows the no-battery outage cost at VOLL per year and the total value (bill saving + avoided outage cost; its PV equals the lifetime NPV). Avoided unserved load at VOLL is kept out of the bill
 (`outage_cost_voll_*` columns). The PV of the bill difference is checked against `lifetime_npv` without VOLL. CO₂ =
 Σ charge × MOER − Σ discharge × MOER per 15 min (`co2_by_year.csv`, `co2_totals.csv`, `co2_by_year.png`). It needs
 `data/moer_<year>_pge.csv` and `--load`, and solves 15 year-long runs with MOER loaded (cached in `co2_annual.csv`).
