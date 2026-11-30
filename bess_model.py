@@ -562,8 +562,13 @@ def annual_summary_row(d: pd.DataFrame, b: Battery, site: Site, growth: float) -
         days_with_shed=int((d.unserved_mwh > 1e-6).sum()),
         hours_load_over_limit=d.hours_over_limit_nobess.sum(),
         cycles=d.discharged_mwh.sum() / max(b.energy_mwh, 1e-9) if b.power_mw else 0,
-        emissions_kt=d.emissions_t.sum() / 1000,
-        emissions_served_kt=d.emissions_served_t.sum() / 1000,     # unserved load counted at MOER
+        # min_count=1: blank (NaN) when no MOER file was loaded, not a misleading 0
+        emissions_kt=d.emissions_t.sum(min_count=1) / 1000,
+        emissions_served_kt=d.emissions_served_t.sum(min_count=1) / 1000,     # unserved load counted at MOER
+        charged_mwh=d.charged_mwh.sum(),
+        discharged_mwh=d.discharged_mwh.sum(),
+        charge_co2_t=d.charge_co2_t.sum(min_count=1),          # sum of charge x MOER
+        discharge_co2_t=d.discharge_co2_t.sum(min_count=1),    # sum of discharge x MOER
         moer_charging=d.charge_co2_t.sum() * 1000 / max(d.charged_mwh.sum(), 1e-9) if b.power_mw else np.nan,
         moer_discharging=d.discharge_co2_t.sum() * 1000 / max(d.discharged_mwh.sum(), 1e-9) if b.power_mw else np.nan,
     )
