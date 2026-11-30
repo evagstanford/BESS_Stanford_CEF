@@ -16,17 +16,27 @@ CO2: marginal emissions, per 15 min, from the year-long cost-optimal dispatch:
     MOER = SGIP GHG signal, CAISO PG&E (data/moer_<year>_pge.csv, see README > Emissions).
     The year's MOER is held for every year unless --moer-decline is set (fractional decline per year).
     Needs annual runs WITH MOER loaded; they are solved here (No BESS + finalists x --levels,
-    cached in <out>/co2_annual.csv) the first time. Without the MOER file the CO2 part is skipped.
+    cached in <out>/co2_annual_<year>.csv) the first time. Without MOER files the CO2 part is skipped.
 
 Every growth case in --rates is computed; the per-year charts show --rate, and bill_growth.png
 compares the 15-yr saving across all cases, split by component.
 
+WEATHER: each year in --weather-years (default 2022-2025) is run as a separate "weather year": that
+year's 15-min load shape paired with that year's LMPs (hot years and high prices go together),
+scaled by the same growth path from the --year baseline (average load is within 3 % across
+2022-2025, so the years differ mainly in weather and prices). The main case is the AVERAGE over
+weather years; charts show the min-max range across them. --year uses --cache; other years are
+cached in <out>/weather_<year>.csv, seeded from --seed-cache rows where present (same settings),
+and the missing runs are solved here (needs --load).
+
 usage:
   python bill_co2.py --load "../261111 Electric Load Data Request.xlsx" --out results_bill_2025
 
-Outputs (in --out): bill_by_year.csv, bill_totals.csv (one block per growth_rate), bill_by_year.png,
-                    bill_growth.png, voll.png (outage cost at VOLL and total value);
-                    with MOER: co2_annual.csv (cache), co2_by_year.csv, co2_totals.csv, co2_by_year.png
+Outputs (in --out): bill_by_year.csv, bill_totals.csv (per weather_year incl. "avg", and growth_rate),
+                    bill_by_year.png, bill_growth.png, voll.png (outage cost at VOLL and total value),
+                    weather_years.png (total value per weather year), weather_<year>.csv (caches);
+                    with MOER: co2_annual_<year>.csv (caches), co2_by_year.csv, co2_totals.csv, co2_by_year.png
+                    (CO2 uses every weather year that has data/moer_<year>_pge.csv, averaged)
 """
 import argparse, os
 import numpy as np
@@ -37,15 +47,19 @@ import matplotlib.pyplot as plt
 import bess_model as m
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--load", help="Stanford load file (needed only to solve the CO2 runs)")
-ap.add_argument("--year", type=int, default=2025, help="price / load / MOER year")
+ap.add_argument("--load", help="Stanford load file (needed to solve runs not yet cached)")
+ap.add_argument("--year", type=int, default=2025, help="baseline year: growth is measured from it; uses --cache")
+ap.add_argument("--weather-years", default="2022,2023,2024,2025",
+                help="load-shape + price years averaged as weather samples (just --year for one year)")
+ap.add_argument("--seed-cache", default="results_lifetime_2025/cache_{y}.csv",
+                help="existing annual runs per weather year to reuse ({y} = year), same model settings")
 ap.add_argument("--batteries", default="15 MW x 8h,34 MW x 4h")
 ap.add_argument("--rates", default="0,0.009,0.0125,0.016",
                 help="annual load growth cases: 0 = no-growth reference, then the EIA low / middle / high")
 ap.add_argument("--rate", type=float, default=0.0125, help="growth case drawn in the per-year charts (EIA middle)")
 ap.add_argument("--levels", default="1.0,1.1,1.2,1.25,1.3", help="load levels dispatched (interpolated)")
 ap.add_argument("--cache", default="results_sweep_2025/sweep_annual.csv", help="annual runs for the bill")
-ap.add_argument("--moer", default=None, help="MOER file (default data/moer_<year>_pge.csv)")
+ap.add_argument("--moer", default=None, help="MOER file for --year only (default: data/moer_<y>_pge.csv per weather year)")
 ap.add_argument("--moer-decline", type=float, default=0.0,
                 help="MOER falls this fraction per year after --year (e.g. 0.03); 0 = held flat")
 ap.add_argument("--workers", type=int, default=None)
@@ -143,7 +157,7 @@ def bill(cache, names, g, site, ec):
     return out, tot
 
 
-def bill_chart(by, tot, names, col, rate, ec, year, path):
+def bill_chart(by, tot, names, col, rate, ec, wlab, path):
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(12.5, 4.8), gridspec_kw=dict(width_ratios=[1.35, 1]))
     for c in ["No BESS"] + names:
         d = by[by.case == c]
@@ -176,10 +190,11 @@ def bill_chart(by, tot, names, col, rate, ec, year, path):
     a2.set_ylabel("15-year total, nominal $M"); style(a2); a2.grid(axis="x", visible=False)
     a2.set_title("15-year totals by component (2027-2041)", loc="left", fontsize=10)
     a2.legend(frameon=False, fontsize=7.5, loc="upper center", bbox_to_anchor=(.5, -.09), ncol=3)
-    fig.suptitle(f"Stanford's electricity bill with and without a battery, {rate:.2%}/yr load growth "
-                 f"({year} prices, escalated {ec.inflation:.1%}/yr)", x=0.01, ha="left", fontsize=12)
-    fig.text(0.01, 0.905, f"Capex paid as a level {ec.discount:.0%}, {ec.years}-yr loan payment; avoided RA shown as a credit. "
-             "Avoided unserved load (valued at VOLL) is not a bill item and is excluded; see bill_totals.csv.",
+    fig.suptitle(f"Stanford's electricity bill with and without a battery, {rate:.2%}/yr load growth ({wlab})",
+                 x=0.01, ha="left", fontsize=12)
+    fig.text(0.01, 0.905, f"Nominal dollars (costs rise {ec.inflation:.1%}/yr). Capex paid as a level {ec.discount:.0%}, "
+             f"{ec.years}-yr loan payment; avoided RA shown as a credit. Avoided unserved load (valued at VOLL) is not a "
+             "bill item and is excluded.",
              fontsize=8, color=INK2)
     fig.tight_layout(rect=(0, 0, 1, 0.89))
     fig.savefig(path, dpi=160); plt.close(fig)
@@ -190,7 +205,7 @@ SAVE_PARTS = [("energy", "energy (LMP)", "#257de0"), ("demand", "B-20 demand cha
               ("om_topups", "O&M + augmentation top-ups", "#ee7fac")]
 
 
-def growth_chart(tot, names, col, ec, year, path):
+def growth_chart(tot, rng, names, col, ec, wlab, path):
     """15-yr nominal saving vs no battery, split by component, for every growth case."""
     rates = sorted(tot.growth_rate.unique())
     fig, ax = plt.subplots(figsize=(12.5, 5.2))
@@ -211,6 +226,11 @@ def growth_chart(tot, names, col, ec, year, path):
                     ax.bar(x, v, bottom=dn, color=c, edgecolor="white", lw=1.2, width=w,
                            label=lab if (i == 0 and j == 0) else None); dn += v
             net = T.loc[n, "saving_vs_no_battery_15yr_M"]
+            if rng is not None:
+                lo, hi = rng.loc[(r, n), ("saving_vs_no_battery_15yr_M", "min")], rng.loc[(r, n), ("saving_vs_no_battery_15yr_M", "max")]
+                ax.errorbar(x, net, yerr=[[net - lo], [hi - net]], color=INK, lw=1.2, capsize=4, zorder=4,
+                            label="range across weather years" if (i == 0 and j == 0) else None)
+                up = max(up, hi)
             ax.scatter(x, net, color=INK, s=30, zorder=5, label="net saving" if (i == 0 and j == 0) else None)
             ax.text(x, up + 2, f"{n}\nnet ${net:.0f}M", ha="center", va="bottom", fontsize=7.5, color=INK)
         xt.append(i)
@@ -222,8 +242,8 @@ def growth_chart(tot, names, col, ec, year, path):
     ax.set_xticks(xt); ax.set_xticklabels(xl, fontsize=8.5)
     ax.set_ylabel("15-year saving vs no battery, nominal $M")
     ax.set_ylim(top=ax.get_ylim()[1] * 1.12)
-    ax.legend(frameon=False, fontsize=8, ncol=6, loc="upper center", bbox_to_anchor=(.5, -.2))
-    fig.suptitle(f"15-year bill saving by load growth (2027-2041, {year} prices, escalated {ec.inflation:.1%}/yr)",
+    ax.legend(frameon=False, fontsize=8, ncol=7, loc="upper center", bbox_to_anchor=(.5, -.2))
+    fig.suptitle(f"15-year bill saving by load growth (2027-2041, {wlab}, nominal $)",
                  x=0.01, ha="left", fontsize=12)
     fig.text(0.01, 0.905, "Above zero: what the battery saves (energy, demand charge, avoided RA). Below zero: what it costs "
              f"(capex as a level {ec.discount:.0%}, {ec.years}-yr loan payment; O&M and top-ups). Dot = net saving.",
@@ -236,7 +256,7 @@ GROWTH_COL = ["#c9c9c9", "#9fc6f0", "#257de0", "#1757ac"]     # 0 % gray, then l
 SHED = "#f2a600"
 
 
-def voll_chart(by, tot, names, col, site, ec, year, path):
+def voll_chart(by, tot, by_w, rng, names, col, site, ec, wlab, path):
     """Left: outage cost with no battery per year, by growth case. Right: 15-yr total value per
     finalist = bill saving + avoided outage cost."""
     rates = sorted(tot.growth_rate.unique())
@@ -244,19 +264,29 @@ def voll_chart(by, tot, names, col, site, ec, year, path):
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(12.5, 5.0), gridspec_kw=dict(width_ratios=[1, 1.15]))
     for r in rates:
         d = by[(by.growth_rate == r) & (by.case == "No BESS")]
+        if by_w is not None and r == max(rates):
+            w_ = by_w[(by_w.growth_rate == r) & (by_w.case == "No BESS")].groupby("year").outage_cost_voll
+            a1.fill_between(d.year, w_.min().values / 1e6, w_.max().values / 1e6, color=gcol[r], alpha=.15, lw=0,
+                            label=f"{r:.2%}/yr: range across weather years")
         a1.plot(d.year, d.outage_cost_voll / 1e6, "-o", ms=4.5, lw=2, color=gcol[r], mec="white", mew=1)
         t = tot[(tot.growth_rate == r) & (tot.case == "No BESS")].iloc[0]
         lab = f"{r:.2%}/yr: " + (f"{t.unserved_mwh_15yr:,.0f} MWh, ${t.outage_cost_voll_15yr_M:.1f}M"
                                   if t.unserved_mwh_15yr > 1 else "no load shed")
         a1.annotate(lab, (d.year.iloc[-1], d.outage_cost_voll.iloc[-1] / 1e6), xytext=(6, 0),
                     textcoords="offset points", va="center", fontsize=8, color=INK)
-    shed_b = tot[(tot.case != "No BESS")].unserved_mwh_15yr.max()
-    a1.text(.02, .97, "With either finalist:\n" + ("no load shed in any year or growth case" if shed_b < 1
-                                                   else f"up to {shed_b:,.0f} MWh shed"),
+    src = by_w if by_w is not None else by.assign(weather_year="")
+    sb = (src[src.case != "No BESS"].groupby(["weather_year", "growth_rate", "case"]).unserved_mwh.sum()
+          .sort_values().reset_index().iloc[-1])
+    msg = ("no load shed in any year or growth case" if sb.unserved_mwh < 1 else
+           f"worst case {sb.case} sheds {sb.unserved_mwh:,.0f} MWh over 15 yr\n({sb.weather_year} weather, "
+           f"{sb.growth_rate:.2%}/yr); otherwise none")
+    a1.text(.02, .97, "With either finalist: " + msg,
             transform=a1.transAxes, va="top", fontsize=8.5, color=INK)
     a1.set_xlim(right=a1.get_xlim()[1] + 4.2)
     a1.set_xticks(by.year.unique()[::2]); style(a1)
     a1.set_ylabel("outage cost per year, nominal $M")
+    if by_w is not None:
+        a1.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(0, .86))
     a1.set_title(f"No battery: load shed at the 54 MW limit x VOLL (${site.voll:,.0f}/MWh)", loc="left", fontsize=10)
     w = 0.36
     xt, xl = [], []
@@ -267,7 +297,12 @@ def voll_chart(by, tot, names, col, site, ec, year, path):
             b, o = T.loc[n, "saving_vs_no_battery_15yr_M"], T.loc[n, "avoided_outage_15yr_M"]
             a2.bar(x, b, color=col[n], edgecolor="white", lw=1.2, width=w)
             a2.bar(x, o, bottom=b, facecolor=SHED, edgecolor="white", hatch="////", lw=1.2, width=w)
-            a2.text(x, b + o + 1, f"${b + o:.0f}M", ha="center", va="bottom", fontsize=8, color=INK)
+            top = b + o
+            if rng is not None:
+                lo, hi = rng.loc[(r, n), ("total_value_15yr_M", "min")], rng.loc[(r, n), ("total_value_15yr_M", "max")]
+                a2.errorbar(x, top, yerr=[[top - lo], [hi - top]], color=INK, lw=1.2, capsize=4, zorder=4)
+                top = hi
+            a2.text(x, top + 1, f"${b + o:.0f}M", ha="center", va="bottom", fontsize=8, color=INK)
         xt.append(i); xl.append(f"{r:.2%}/yr" + ("\n(no growth)" if r == 0 else ""))
     a2.set_xticks(xt); a2.set_xticklabels(xl); style(a2); a2.grid(axis="x", visible=False)
     a2.set_ylabel("15-year value vs no battery, nominal $M")
@@ -276,9 +311,12 @@ def voll_chart(by, tot, names, col, site, ec, year, path):
     from matplotlib.patches import Patch
     h = [Patch(color=col[n], label=f"{n}: bill saving") for n in names]
     h.append(Patch(facecolor=SHED, edgecolor="white", hatch="////", label="avoided outage cost (VOLL)"))
+    if rng is not None:
+        from matplotlib.lines import Line2D
+        h.append(Line2D([], [], color=INK, lw=1.2, marker="_", ms=8, label="range across weather years"))
     a2.legend(handles=h, frameon=False, fontsize=8, loc="upper left")
-    fig.suptitle(f"Value of lost load: what the battery avoids beyond the bill (2027-2041, {year} weather, "
-                 f"escalated {ec.inflation:.1%}/yr)", x=0.01, ha="left", fontsize=12)
+    fig.suptitle(f"Value of lost load: what the battery avoids beyond the bill (2027-2041, {wlab}, nominal $)",
+                 x=0.01, ha="left", fontsize=12)
     fig.text(0.01, 0.905, "VOLL is the cost of an outage to campus, not money paid to a utility, so it is kept out of the bill. "
              "Shedding grows quickly with load: the battery's value moves from the bill to reliability.",
              fontsize=8, color=INK2)
@@ -310,7 +348,7 @@ def co2(rows, names, g, years, year, decline):
     return by, tot
 
 
-def co2_chart(by, names, col, rate, year, decline, path):
+def co2_chart(by, names, col, rate, year, decline, wlab, path):
     fig, axs = plt.subplots(1, len(names), figsize=(6.2 * len(names), 4.6), sharey=True)
     axs = np.atleast_1d(axs)
     for ax, n in zip(axs, names):
@@ -332,10 +370,62 @@ def co2_chart(by, names, col, rate, year, decline, path):
     h, l = axs[0].get_legend_handles_labels()
     fig.legend(h, l, loc="upper center", ncol=3, frameon=False, fontsize=8, bbox_to_anchor=(.5, .9))
     mo = "held at its " + str(year) + " values" if decline == 0 else f"falling {decline:.0%}/yr after {year}"
-    fig.suptitle(f"Marginal CO2 from the cost-optimal dispatch, {rate:.2%}/yr load growth (SGIP MOER, PG&E, {mo})",
+    fig.suptitle(f"Marginal CO2 from the cost-optimal dispatch, {rate:.2%}/yr load growth ({wlab}; SGIP MOER, PG&E, {mo})",
                  x=0.01, ha="left", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.86))
     fig.savefig(path, dpi=160); plt.close(fig)
+
+
+def weather_chart(tot_w, names, col, rate, peaks, path):
+    """Total value per weather year at one growth rate: bill saving + avoided outage cost."""
+    T = tot_w[(tot_w.growth_rate == rate) & (tot_w.case != "No BESS")]
+    wys = [w for w in T.weather_year.unique() if w != "avg"] + ["avg"]
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    w = 0.36
+    for i, wy in enumerate(wys):
+        for j, n in enumerate(names):
+            r_ = T[(T.weather_year == wy) & (T.case == n)].iloc[0]
+            x = i + (j - (len(names) - 1) / 2) * (w + .04)
+            b, o = r_.saving_vs_no_battery_15yr_M, r_.avoided_outage_15yr_M
+            ax.bar(x, b, color=col[n], edgecolor="white", lw=1.2, width=w, alpha=1 if wy == "avg" else .85)
+            ax.bar(x, o, bottom=b, facecolor=SHED, edgecolor="white", hatch="////", lw=1.2, width=w)
+            ax.text(x, b + o + 1, f"${b + o:.0f}M", ha="center", va="bottom", fontsize=8, color=INK)
+    ax.axvline(len(wys) - 1.5, color=INK2, lw=.8, ls=":")
+    ax.set_xticks(range(len(wys)))
+    ax.set_xticklabels([f"{wy}\npeak {peaks[wy]:.1f} MW" if wy != "avg" else "average" for wy in wys])
+    style(ax); ax.grid(axis="x", visible=False)
+    ax.set_ylabel("15-year value vs no battery, nominal $M"); ax.set_ylim(top=ax.get_ylim()[1] * 1.08)
+    from matplotlib.patches import Patch
+    h = [Patch(color=col[n], label=f"{n}: bill saving") for n in names]
+    h.append(Patch(facecolor=SHED, edgecolor="white", hatch="////", label="avoided outage cost (VOLL)"))
+    ax.legend(handles=h, frameon=False, fontsize=8, loc="upper right")
+    fig.suptitle(f"Total value by weather year, {rate:.2%}/yr load growth (each year's load shape and prices, "
+                 f"scaled to 2027-2041 load)", x=0.01, ha="left", fontsize=12)
+    fig.text(0.01, 0.905, "Peak = that year's measured campus peak. Hot years shed more load without a battery; "
+             "2022 also had high gas-driven prices, which raise the energy and RA value.", fontsize=8, color=INK2)
+    fig.tight_layout(rect=(0, 0, 1, 0.89))
+    fig.savefig(path, dpi=160); plt.close(fig)
+
+
+def weather_rows(y, a, names, levels, site, need, state):
+    """Annual runs (No BESS + finalists x levels) for weather year y, solving any that are missing."""
+    path = a.cache if y == a.year else f"{a.out}/weather_{y}.csv"
+    seed = a.seed_cache.format(y=y) if a.seed_cache else None
+    if not os.path.exists(path) and seed and os.path.exists(seed) and y != a.year:
+        sd = pd.read_csv(seed)
+        sd[sd.battery.isin(need) & sd.growth.round(6).isin(levels)].to_csv(path, index=False)
+        print(f"weather {y}: seeded {path} from {seed}")
+    have = pd.read_csv(path) if os.path.exists(path) else pd.DataFrame(columns=["growth", "battery"])
+    got = {(round(float(g), 6), b) for g, b in zip(have.growth, have.battery)}
+    if any((l, n) not in got for l in levels for n in need):
+        if not a.load:
+            raise SystemExit(f"weather {y}: runs missing in {path}; pass --load to solve them")
+        df = state.setdefault("df", m.load_stanford_file(a.load))
+        pr = m.load_prices(f"data/lmp_{y}_dlap.csv", df.index)
+        bats = [m.Battery("No BESS", 0, 4)] + [m.battery_from_name(n) for n in need if n != "No BESS"]
+        have = m.run_sizes_cached(path, df.loc[str(y)], pr, site, bats, levels,
+                                  workers=a.workers or m.default_workers(0.6))
+    return have[have.growth.round(6).isin(levels) & have.battery.isin(need)]
 
 
 def main():
@@ -351,48 +441,84 @@ def main():
     gp = {r: m.growth_path(r, ec, a.year) for r in rates}
     years = np.arange(ec.start_year, ec.start_year + ec.years)
 
-    # ------------------------------------------------------------ bill, every growth case
-    cache = pd.read_csv(a.cache)
-    cache = cache[cache.growth.round(6).isin(levels) & cache.battery.isin(["No BESS"] + names)]
-    bys, tots = [], []
-    for r in rates:
-        by, tot = bill(cache, names, gp[r], site, ec)
-        bys.append(by.assign(growth_rate=r)); tots.append(tot.assign(growth_rate=r))
-    by = pd.concat(bys, ignore_index=True); tot = pd.concat(tots, ignore_index=True)
-    front = lambda d: d[["growth_rate"] + [c for c in d.columns if c != "growth_rate"]]
-    front(by).round(0).assign(growth_rate=by.growth_rate).to_csv(f"{a.out}/bill_by_year.csv", index=False)
-    front(tot).round(3).assign(growth_rate=tot.growth_rate).to_csv(f"{a.out}/bill_totals.csv", index=False)
-    bill_chart(by[by.growth_rate == a.rate], tot[tot.growth_rate == a.rate], names, col, a.rate, ec, a.year,
+    # ------------------------------------------------------------ bill, every weather year x growth case
+    wys = [int(y) for y in a.weather_years.split(",")]
+    need = ["No BESS"] + names
+    state, bys, tots, peaks = {}, [], [], {}
+    for wy in wys:
+        cache = weather_rows(wy, a, names, levels, site, need, state)
+        for r in rates:
+            by, tot = bill(cache, names, gp[r], site, ec)
+            bys.append(by.assign(growth_rate=r, weather_year=str(wy)))
+            tots.append(tot.assign(growth_rate=r, weather_year=str(wy)))
+    by_w = pd.concat(bys, ignore_index=True); tot_w = pd.concat(tots, ignore_index=True)
+    if len(wys) > 1:
+        num = lambda d: d.select_dtypes("number").columns.drop("growth_rate", errors="ignore")
+        by = by_w.groupby(["growth_rate", "case", "year"], sort=False)[list(num(by_w).drop("year"))].mean().reset_index()
+        tot = tot_w.groupby(["growth_rate", "case"], sort=False)[list(num(tot_w))].mean().reset_index()
+        tot["payback_year"] = np.nan                    # not meaningful as an average of years
+        by["weather_year"] = tot["weather_year"] = "avg"
+        rng = tot_w.groupby(["growth_rate", "case"])[["saving_vs_no_battery_15yr_M", "total_value_15yr_M"]].agg(["min", "max"])
+        wlab = f"{wys[0]}-{wys[-1]} weather and prices, averaged"
+    else:
+        by, tot, rng = by_w, tot_w, None
+        wlab = f"{wys[0]} weather and prices"
+    lead = ["weather_year", "growth_rate"]
+    front = lambda d: d[lead + [c for c in d.columns if c not in lead]]
+    allby = pd.concat([by_w, by], ignore_index=True) if len(wys) > 1 else by_w
+    alltot = pd.concat([tot_w, tot], ignore_index=True) if len(wys) > 1 else tot_w
+    front(allby).round(0).assign(growth_rate=allby.growth_rate).to_csv(f"{a.out}/bill_by_year.csv", index=False)
+    front(alltot).round(3).assign(growth_rate=alltot.growth_rate).to_csv(f"{a.out}/bill_totals.csv", index=False)
+    bill_chart(by[by.growth_rate == a.rate], tot[tot.growth_rate == a.rate], names, col, a.rate, ec, wlab,
                f"{a.out}/bill_by_year.png")
-    growth_chart(tot, names, col, ec, a.year, f"{a.out}/bill_growth.png")
-    voll_chart(by, tot, names, col, site, ec, a.year, f"{a.out}/voll.png")
-    print(tot[["growth_rate", "case", "energy_15yr_M", "demand_15yr_M", "battery_payment_15yr_M", "om_topups_15yr_M",
-               "ra_credit_15yr_M", "total_15yr_M", "saving_vs_no_battery_15yr_M", "saving_vs_no_battery_pv_M",
-               "unserved_mwh_15yr", "outage_cost_voll_15yr_M"]].round(2).to_string(index=False))
+    growth_chart(tot, rng, names, col, ec, wlab, f"{a.out}/bill_growth.png")
+    voll_chart(by, tot, by_w if len(wys) > 1 else None, rng, names, col, site, ec, wlab, f"{a.out}/voll.png")
+    if len(wys) > 1:
+        df = state["df"] if "df" in state else (m.load_stanford_file(a.load) if a.load else None)
+        peaks = {str(y): (df.loc[str(y)].total_mw[~df.loc[str(y)].index.normalize().isin(m.OUTAGE_DAYS)].max()
+                          if df is not None else np.nan) for y in wys}
+        weather_chart(alltot, names, col, a.rate, peaks, f"{a.out}/weather_years.png")
+    show = ["weather_year", "growth_rate", "case", "saving_vs_no_battery_15yr_M", "avoided_outage_15yr_M",
+            "total_value_15yr_M", "total_value_pv_M", "unserved_mwh_15yr"]
+    print(alltot[alltot.case != "No BESS"][show].round(2).to_string(index=False))
 
-    # ------------------------------------------------------------ CO2
-    moer = a.moer or f"data/moer_{a.year}_pge.csv"
-    if not os.path.exists(moer):
-        print(f"\nCO2 skipped: no MOER file {moer} (see README > Emissions). Bill outputs written to {a.out}.")
+    # ------------------------------------------------------------ CO2, every weather year with a MOER file
+    if a.moer:
+        moers = {a.year: a.moer}
+    else:
+        moers = {y: f"data/moer_{y}_pge.csv" for y in wys if os.path.exists(f"data/moer_{y}_pge.csv")}
+    if not moers:
+        print(f"\nCO2 skipped: no data/moer_<year>_pge.csv for {wys} (see README > Emissions). "
+              f"Bill outputs written to {a.out}.")
         return
     if not a.load:
         raise SystemExit("--load is needed to solve the CO2 runs")
-    df = m.load_stanford_file(a.load)
-    pr = m.load_prices(f"data/lmp_{a.year}_dlap.csv", df.index, moer)
-    miss = pr.loc[str(a.year), "co2"].isna().mean()
-    print(f"\nMOER {moer}: {miss:.1%} of {a.year} intervals missing")
+    df = state["df"] if "df" in state else m.load_stanford_file(a.load)
     bats = [m.Battery("No BESS", 0, 4)] + [m.battery_from_name(n) for n in names]
-    rows = m.run_sizes_cached(f"{a.out}/co2_annual.csv", df.loc[str(a.year)], pr, site, bats, levels,
-                              workers=a.workers or m.default_workers(0.6))
-    rows = rows[rows.growth.round(6).isin(levels) & rows.battery.isin(names)]
-    if rows.charge_co2_t.isna().any():
-        raise SystemExit(f"{a.out}/co2_annual.csv has rows solved without MOER; delete it and rerun")
-    cs = [co2(rows, names, gp[r], years, a.year, a.moer_decline) for r in rates]
-    cby = pd.concat([c[0].assign(growth_rate=r) for c, r in zip(cs, rates)], ignore_index=True)
-    ctot = pd.concat([c[1].assign(growth_rate=r) for c, r in zip(cs, rates)], ignore_index=True)
+    cbs, cts = [], []
+    for y, moer in moers.items():
+        pr = m.load_prices(f"data/lmp_{y}_dlap.csv", df.index, moer)
+        print(f"\nMOER {moer}: {pr.loc[str(y), 'co2'].isna().mean():.1%} of {y} intervals missing")
+        rows = m.run_sizes_cached(f"{a.out}/co2_annual_{y}.csv", df.loc[str(y)], pr, site, bats, levels,
+                                  workers=a.workers or m.default_workers(0.6))
+        rows = rows[rows.growth.round(6).isin(levels) & rows.battery.isin(names)]
+        if rows.charge_co2_t.isna().any():
+            raise SystemExit(f"{a.out}/co2_annual_{y}.csv has rows solved without MOER; delete it and rerun")
+        for r in rates:
+            cb, ct = co2(rows, names, gp[r], years, a.year, a.moer_decline)
+            cbs.append(cb.assign(growth_rate=r, weather_year=str(y))); cts.append(ct.assign(growth_rate=r, weather_year=str(y)))
+    cby = pd.concat(cbs, ignore_index=True); ctot = pd.concat(cts, ignore_index=True)
+    if len(moers) > 1:
+        cavg = cby.groupby(["growth_rate", "case", "year"], sort=False).mean(numeric_only=True).reset_index().assign(weather_year="avg")
+        tavg = ctot.groupby(["growth_rate", "case"], sort=False).mean(numeric_only=True).reset_index().assign(weather_year="avg")
+        cby, ctot = pd.concat([cby, cavg], ignore_index=True), pd.concat([ctot, tavg], ignore_index=True)
+        clab, cpick = f"{min(moers)}-{max(moers)} weather, averaged", "avg"
+    else:
+        clab, cpick = f"{next(iter(moers))} weather", str(next(iter(moers)))
     front(cby).round(1).assign(growth_rate=cby.growth_rate).to_csv(f"{a.out}/co2_by_year.csv", index=False)
     front(ctot).round(1).assign(growth_rate=ctot.growth_rate).to_csv(f"{a.out}/co2_totals.csv", index=False)
-    co2_chart(cby[cby.growth_rate == a.rate], names, col, a.rate, a.year, a.moer_decline, f"{a.out}/co2_by_year.png")
+    co2_chart(cby[(cby.growth_rate == a.rate) & (cby.weather_year == cpick)], names, col, a.rate, a.year,
+              a.moer_decline, clab, f"{a.out}/co2_by_year.png")
     print(ctot.round(0).to_string(index=False))
     print("done ->", a.out)
 

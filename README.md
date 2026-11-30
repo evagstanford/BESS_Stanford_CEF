@@ -283,12 +283,24 @@ top-ups, payback). Lifetime values come from the cache; the dispatch series are 
 2027–2041 with and without each finalist (energy + B-20 demand charge + battery cost − avoided RA credit; capex as a
 level 5 %, 15-yr loan payment; top-ups in their year), with 15-yr totals undiscounted and in present value
 (`bill_by_year.csv`, `bill_totals.csv`, `bill_by_year.png`). Every growth case in `--rates` (default 0 % plus the
-EIA 0.9 / 1.25 / 1.6 %/yr) is computed; `bill_growth.png` splits each case's 15-yr saving by component, and `voll.png` shows the no-battery outage cost at VOLL per year and the total value (bill saving + avoided outage cost; its PV equals the lifetime NPV). Avoided unserved load at VOLL is kept out of the bill
-(`outage_cost_voll_*` columns). The PV of the bill difference is checked against `lifetime_npv` without VOLL. CO₂ =
-Σ charge × MOER − Σ discharge × MOER per 15 min (`co2_by_year.csv`, `co2_totals.csv`, `co2_by_year.png`). It needs
-`data/moer_<year>_pge.csv` and `--load`, and solves 15 year-long runs with MOER loaded (cached in `co2_annual.csv`).
-Without the MOER file only the bill is written. `--moer-decline 0.03` scales MOER down 3 %/yr after the data year,
-for a cleaner-grid scenario.
+EIA 0.9 / 1.25 / 1.6 %/yr) is computed; `bill_growth.png` splits each case's 15-yr saving by component, and
+`voll.png` shows the no-battery outage cost at VOLL per year and the total value (bill saving + avoided outage cost;
+its PV equals the lifetime NPV). Avoided unserved load at VOLL is kept out of the bill (`outage_cost_voll_*`
+columns). The PV of the bill difference is checked against `lifetime_npv` without VOLL.
+
+*Weather years.* Each year in `--weather-years` (default 2022–2025) is a separate weather sample: that year's
+load shape with that year's LMPs, scaled by the same growth path from the 2025 baseline (annual load is within 3 %
+across these years, so they differ mainly in weather and prices). The main case is the average; charts show the
+min–max range, and `weather_years.png` shows each year. The CSVs carry a `weather_year` column (`avg` = average).
+2025 uses `results_sweep_2025/sweep_annual.csv`; other years are cached in `weather_<year>.csv`, seeded from
+`results_lifetime_2025/cache_<year>.csv`, with missing runs solved (needs `--load`, ~2 min).
+`--weather-years 2025` gives the single-year result. The spread is wide: shedding at ×1.25 load ranges from 6 MWh
+(2023) to 443 MWh (2022), and 2022 also had ~2× the 2025 average LMP.
+
+*CO₂* = Σ charge × MOER − Σ discharge × MOER per 15 min (`co2_by_year.csv`, `co2_totals.csv`, `co2_by_year.png`),
+for every weather year with a `data/moer_<year>_pge.csv`, averaged. It needs `--load` and solves 15 year-long runs per
+year with MOER loaded (cached in `co2_annual_<year>.csv`). Without MOER files only the bill is written.
+`--moer-decline 0.03` scales MOER down 3 %/yr after 2025, for a cleaner-grid scenario.
 
 The EIA rate is national (all sectors), applied to Stanford's whole load shape. A large single project such as a
 data center would add a flat step instead and is not modelled.
