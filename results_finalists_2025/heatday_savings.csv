@@ -1,0 +1,7 @@
+load,battery,peak_load_mw,peak_import_mw,unserved_mwh,energy_cost_k,day_savings_energy_k,day_savings_unserved_k,month_peak_mw,month_demand_savings_k
+actual 2022 load,No BESS,50.24,50.24,0.0,336.5,0.0,0.0,50.25,0.0
+actual 2022 load,15 MW x 8h,50.24,46.41,0.0,276.24,60.26,0.0,46.41,66.06
+actual 2022 load,34 MW x 4h,50.24,50.12,0.0,247.78,88.71,0.0,50.12,2.29
+"2041 load (x1.22, 1.25%/yr)",No BESS,61.29,54.0,55.55,386.25,0.0,0.0,54.0,0.0
+"2041 load (x1.22, 1.25%/yr)",15 MW x 8h,61.29,54.0,0.0,361.53,24.72,833.3,54.0,0.0
+"2041 load (x1.22, 1.25%/yr)",34 MW x 4h,61.29,54.0,0.0,355.61,30.64,833.3,54.0,0.0

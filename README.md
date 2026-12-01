@@ -25,6 +25,42 @@ Commands behind the committed results (load file = `"261111 Electric Load Data R
 | `results_2025_noRA/` | `data/lmp_2025_dlap.csv` | 2025 | 2025-09-23 | `--ra 0,0` (no RA commitment) |
 
 NPV charts/tables can be rebuilt from existing results without re-running the LP: `python npv_report.py results_2025`.
+Note: NPVs now include capacity fade and augmentation (PNNL method; see *Battery* under *Inputs, values and sources*). The committed
+`results_*/npv.csv` files predate that; re-run `npv_report.py` on a folder to update them.
+
+**Battery size sweep** (annual min-cost dispatch for every MW × duration, then NPV; no charts or stress tests):
+
+```bash
+python size_sweep.py --load "../261111 Electric Load Data Request.xlsx" --prices data/lmp_2025_dlap.csv \
+       --year 2025 --mw 5,10,15,20,25,30,40,50 --hours 2,4,8 --growth 1.0,1.1,1.2,1.3 --out results_sweep_2025
+```
+
+Each size is one year-long LP (~10–30 s). Finished runs are cached in `sweep_annual.csv`, so adding sizes later
+only solves the new ones.
+
+**Best size per duration** (sizing LP + full-model check of nearby purchasable sizes; see *Finding the best size*):
+
+```bash
+python optimize_size.py --load "../261111 Electric Load Data Request.xlsx" --prices data/lmp_2025_dlap.csv \
+       --year 2025 --hours 2,4,8 --growth 1.0,1.1,1.2,1.3 --step 1 --out results_optsize_2025
+```
+
+**Best battery over its lifetime with EIA load growth** (one install in 2027, 2027–2041, plus tornado diagram):
+
+```bash
+python lifetime.py --load "../261111 Electric Load Data Request.xlsx" --prices data/lmp_2025_dlap.csv \
+       --year 2025 --out results_lifetime_2025
+```
+
+**Phased build-out from 2027** (initial battery + up to 2 later additions, load ramping ×1.0 → ×1.3 by 2041):
+
+```bash
+python buildout.py --load "../261111 Electric Load Data Request.xlsx" --prices data/lmp_2025_dlap.csv \
+       --year 2025 --hours 4,8 --out results_buildout_2025
+```
+
+It reuses the sweep's dispatch cache (`--cache results_sweep_2025/sweep_annual.csv`) and adds any missing size × growth
+runs. See *Phased build-out* below.
 
 To test without real data: `python make_placeholder_data.py data/placeholder_load.csv data/placeholder_prices.csv`
 (synthetic numbers, only shaped to match peak ≈ 52 MW and a Sept 6 2022 heat wave).
@@ -126,7 +162,7 @@ recharging every night, limits multi-day heat-wave support, and moved results a 
 | Power balance | grid + unserved = CEF + campus load + charge − discharge |
 | Import limit | grid ≤ 54 MVA × power factor (default pf = 1.0 → 54 MW, as in the DER-VET doc; `--pf`) |
 | Battery | 0 ≤ charge, discharge ≤ P; 5–95 % SoC, carried over continuously (cyclic over the year); 85 % round-trip; ≤ 1 cycle/day; no degradation cost |
-| Grid-relief rule | no charging 4–9 PM (switch: `Site.no_charge_in_window`) |
+| Grid-relief rule | no charging 4–9 PM (switch: `Site.no_charge_in_window`). Policy choice only: with RA counted on net discharge, turning it off gives identical 2025 results (charging in the window never pays) |
 | Unserved energy | allowed but priced at VOLL $15,000/MWh, so it shows up as load shed instead of "infeasible" |
 
 **B-20 delivery demand charge (Direct Access, transmission voltage):** $17.19/kW-month on the maximum
@@ -190,12 +226,79 @@ The model does not value that yet.
 | `npv.png/.csv` | 15-yr NPV stacked by benefit stream (energy, B-20 demand charge, avoided RA, avoided unserved load, O&M, capex), 0 % and 30 % ITC |
 | `npv_ra_sensitivity.csv` | NPV at load ×1.0 for RA = $0 / $5 / $14 / $38–14 seasonal / $25. All columns use the dispatch tuned for $38/$14; for a true no-RA case use `results_2025_noRA/` |
 
+`size_sweep.py` writes, in its `--out` folder:
+
+| File | Contents |
+|---|---|
+| `sweep_annual.csv` | annual summary per size × growth (same columns as `annual_summary.csv`; also the run cache) |
+| `sweep_npv.csv` | NPV per size × growth × RA price × ITC, with `pv_augmentation`, `oversize_capex`, `fade_per_yr`, `cycles_yr` |
+| `sweep_aug_sensitivity.csv` | NPV per size under other fade rates, top-up intervals, top-up pricing, cost paths, "NREL all-in O&M, no explicit augmentation" (the previous method) and "$48 O&M + augmentation" (double count, upper bound on costs) |
+| `sweep_npv.png` | NPV vs battery MW, one line per duration, 0 % and 30 % ITC, best size marked |
+
 Dispatch charts use a tie-break (`smooth_dispatch`): among schedules with the same cost (within $1), peak and
 unserved load, the one with the smoothest battery profile is drawn. Prices are hourly, so without it the solver may
 put an hour's discharge into a single 15-min interval (a visual spike). It changes no result.
 
 Dispatch and tradeoff charts label any case whose energy cost is lower only because load is shed, and show its total with
 unserved load at VOLL.
+
+## Finding the best size (`optimize_size.py`)
+
+Durations are limited to what can be bought (2, 4 or 8 h), so the search runs once per duration:
+
+1. **Sizing LP** (`size_year`): the year-long dispatch LP with the battery's MW as a variable (MWh = duration × MW).
+   Its objective adds annualized costs to the operating cost, all linear and consistent with `npv()`:
+   capex × (1 − ITC) ÷ F, O&M, and augmentation, which is linear in MWh discharged because fade is linear in
+   throughput (`sizing_coefficients`; F = present value of $1/yr escalated over 15 yr). Unserved load is valued at
+   VOLL but may only be shed above the import limit, so shedding can't cut the demand charge. One solve
+   (~70 s) gives the NPV-maximizing MW, e.g. 33.2 MW × 4 h.
+2. **Neighbour check:** the full model (year-long dispatch + `npv()`) at the purchasable sizes either side
+   (`--step`, default 1 MW: 33 and 34 MW). If the best is at the edge, it keeps stepping outward until NPV falls.
+
+The LP's NPV estimate is a little higher than the full model's because its dispatch also weighs battery wear
+(augmentation cost per MWh discharged) and capacity together; the full-model NPV is the one reported.
+
+## Lifetime with load growth (`lifetime.py`)
+
+One battery installed in 2027, run 2027–2041, no later additions.
+
+| | |
+|---|---|
+| Load growth | EIA Annual Energy Outlook range for US electricity consumption, 0.9 %/yr and 1.6 %/yr, plus the midpoint 1.25 %/yr ([EIA AEO](https://www.eia.gov/outlooks/aeo/)). Compounds from the 2025 data year: load × (1 + r)^(year − 2025), i.e. ×1.02–1.03 in 2027 and ×1.15 / 1.22 / 1.29 in 2041 (`--linear` for 1 + r × years). Stanford's own trend: +1.0 %/yr average load 2022–25, about +0.4 %/yr since 2017, flat 4–9 PM load |
+| Lifetime NPV | each year's savings from the cached full-year dispatch at that year's load, interpolated between dispatched levels ×1.0/1.1/1.2/1.25/1.3; augmentation follows each year's throughput (`lifetime_npv`) |
+| Best size | lifetime sizing LP (`size_lifetime`): the 15 years as three 5-year blocks (the augmentation intervals), each dispatched at its PV-weighted average load and weighted by its share of the PV factor, one shared MW; then full-model checks at the 1-MW sizes either side |
+| Tornado | NPV of the best battery at 1.25 %/yr when one input moves: load growth 0.9 / 1.6 %; RA $14 / $26 flat (CPUC system averages 2023 / 2024); capex and cost path NREL low / high; O&M method PNNL vs NREL all-in; fade 4,800 cycles vs +1 %/yr calendar; discount 3 / 7 %; VOLL $10k / $20k; ITC 0 / 30 %; price and load year 2022–2025 |
+
+**Runtime.** The nine lifetime sizing LPs (~10 min and ~0.8 GB each, single-threaded) run in parallel processes,
+and uncached full-model runs are solved in parallel too (`--lp-workers`, `--workers`; defaults: CPU cores − 1, capped
+by RAM). Only the main process writes the dispatch cache. Parallel and sequential runs give identical numbers.
+
+**Finalist charts** (`finalists.py`, output `results_finalists_2025/`): for 15 MW × 8h and 34 MW × 4h,
+`demand_vs_battery.png` (MW and worst-day MWh above the 54 MW limit each year vs the battery's MW and usable MWh),
+`dispatch_year.png` (a year of charge/discharge at 2041 load plus monthly peak import), `heatday.png`
+(2022-09-06 at actual and 2041 load, with that day's savings) and `savings_by_year.png` (nominal savings by stream,
+top-ups, payback). Lifetime values come from the cache; the dispatch series are 9 year-long runs (~1 min in parallel).
+
+The EIA rate is national (all sectors), applied to Stanford's whole load shape. A large single project such as a
+data center would add a flat step instead and is not modelled.
+
+## Phased build-out (`buildout.py`)
+
+Searches every schedule of an initial battery in 2027 plus up to two later additions (5 MW steps, any year
+2028–2041, fleet ≤ 50 MW, one duration per schedule) and ranks them by NPV.
+
+| | |
+|---|---|
+| Tranches | each addition is a separate block, kept at nameplate by oversize + 5-yr top-ups, retired after 15 yr (no replacement) |
+| Fleet dispatch | same-duration blocks in parallel = one battery of the summed MW, so each year uses the cached year-long dispatch for that fleet size |
+| Load path | ×1.0 in 2027, linear to ×1.3 in 2041, flat after. Dispatch is run at ×1.0/1.1/1.15/1.2/1.25/1.3 and interpolated between levels |
+| Prices / load shape | one year (`--year`, base 2025) repeated every year, escalated 2.5 %/yr |
+| Costs | capex and fixed O&M of a block installed in year k × NREL mid cost factor(k); capex paid at the start of year k |
+| Horizon | until the last block retires, so schedules with later additions run longer. `eav` (equivalent annual value = NPV × capital recovery factor over the horizon) compares schedules of different length |
+| Variants | 30 % ITC, NREL low / high / flat cost path, NREL all-in O&M without explicit augmentation |
+
+Caveats: interpolating between growth levels smooths the sharp rise in unserved load near ×1.3; one price year stands
+in for 2027–2055; ITC availability for blocks placed in service in later years is not checked.
 
 ## Inputs, values and sources
 
@@ -230,7 +333,7 @@ parameter document (internal). "User" = a value chosen or supplied by the projec
 | Value of lost load (VOLL) | $15,000/MWh | `Site.voll` | User assumption (raised from $10,000 on 2026-11-28); no external source |
 | Avoided RA price (dispatch + NPV base) | $38/kW-month Jul–Sep, $14/kW-month other months (~$20 average) | `Site.ra_q3_per_kw_month`, `ra_other_per_kw_month`, `--ra` | User-supplied estimate (unsourced). Context: CPUC reports system RA ~$14.37 (2023) → ~$26.26 (2024)/kW-month, [CPUC decision R.23-10-011, June 2025](https://docs.cpuc.ca.gov/PublishedDocs/Published/G000/M571/K242/571242473.PDF); weighted average $7.67/kW-month cited in [NRG comments to FERC, 2025](https://www.nrg.com/assets/documents/energy-policy/ad25-7-comments-of-travis-kavulla-nrg-ferc-technical-conference-resource-adequacy-051625.pdf) |
 | RA sensitivities | $0, $5 flat (demand-response net), $14 flat, $25 flat | `npv_report.RA_SCHEMES` | User |
-| RA credited MW | MW held through every 4–9 PM interval of every day in the month, chosen by the year-long LP; at most usable energy × √RTE / 5 h (0.66 × nameplate for 4 h, 1.0 × for 8 h) | `ra_commit_mw`, `solve_year` | Model rule (RA obligation set by 4–9 PM load) |
+| RA credited MW | **Net** MW (discharge − charge) held through every 4–9 PM interval of every day in the month, chosen by the year-long LP (counting gross discharge would let the LP charge and discharge at once to earn RA without lowering campus draw); at most usable energy × √RTE / 5 h (0.66 × nameplate for 4 h, 1.0 × for 8 h) | `ra_commit_mw`, `solve_year` | Model rule (RA obligation set by 4–9 PM load) |
 
 ### Battery
 
@@ -238,9 +341,12 @@ parameter document (internal). "User" = a value chosen or supplied by the projec
 |---|---|---|---|
 | Round-trip efficiency | 85 % (AC-AC) | `Battery.rte` | Team doc, from NREL ([Cole, Ramasamy & Turan 2025, NREL/TP-6A40-93281](https://docs.nrel.gov/docs/fy25osti/93281.pdf)) |
 | State of charge | 5–95 %; carried over continuously, cyclic over the year (no daily reset) | `Battery.soc_min/max`, `solve_year` | Team doc (limits); team decision 2026-11-28 (carry-over) |
-| Cycling | ≤ 1 cycle/day, no degradation cost, no savings fade | `Site.max_cycles_per_day`, `degradation` | Team doc (DER-VET Run 1) |
+| Cycling | ≤ 1 cycle/day, no per-MWh degradation cost in the dispatch | `Site.max_cycles_per_day`, `degradation` | Team doc (DER-VET Run 1) |
+| Capacity fade | Linear in energy throughput: 40 % of rated MWh lost per 3,840 full-cycle equivalents (0.0104 %/cycle; cycles/yr from each battery's dispatch) → ~3.5 %/yr at 330 cycles/yr, ~1.2 %/yr at 120. No separate calendar fade | `Econ.fade_per_efc`, `fade_calendar_per_yr` | [PNNL-33283 (2022)](https://www.pnnl.gov/sites/default/files/media/file/ESGC%20Cost%20Performance%20Report%202022%20PNNL-33283.pdf) §4.1.4.2 and Table 4.2 (LFP, 80 % average DOD, corrected 100 %-DOD-equivalent cycles to 60 % of rated energy; fade linear down to 60 %). PNNL treats calendar life (16 yr for LFP, §4.1.4.1) as a limit, not a fade rate. Sensitivity: 4,800 cycles (60 % DOD column); +1 %/yr calendar fade |
+| Augmentation | PNNL method: keep usable MWh ≥ nameplate for the whole life. Oversize on day 1 by the fade expected before the first top-up; top up every 5 yr (years 5, 10) with the MWh lost in the next interval. Top-ups are priced as the DC battery block only: 87 % of the energy $/kWh ($189/kWh in 2027), on the NREL cost path for that year, escalated 2.5 %/yr. ITC on the day-1 oversize, not on top-ups | `Econ.augment`, `aug_interval_yr`, `aug_dc_block_share`, `aug_cost_per_kwh`, `cost_path`, `aug_itc` | [PNNL-33283 (2022)](https://www.pnnl.gov/sites/default/files/media/file/ESGC%20Cost%20Performance%20Report%202022%20PNNL-33283.pdf) §6.1.5 (augmentation priced at DC storage-block $/kWh, uniform degradation across racks). 87 % = Li-ion battery cabinets $210 of $241/kWh energy cost in NREL's 2024 bottom-up model ([NREL/TP-6A40-93281](https://docs.nlr.gov/docs/fy25osti/93281.pdf), Fig. 3 and p. 4). 5-yr interval is a model rule. Sensitivity: 3 / 7 yr; full energy $/kWh; flat real cost |
+| Battery cost path (later purchases) | NREL 2025 mid case, real, relative to 2027: 0.93 in 2030, 0.81 in 2035, 0.72 in 2041 (low / high paths as sensitivities) | `NREL_2025_COST_NORM`, `cost_factor`, `Econ.cost_path` | [Cole, Ramasamy & Turan 2025, NREL/TP-6A40-93281](https://docs.nlr.gov/docs/fy25osti/93281.pdf), Table 2 (PDF pp. 23–24), normalized 4-h cost, mid column |
 | Capex | $217/kWh + $335/kW (≈ $1,200/kW or ≈ $300/kWh for 4 h) | `Econ.capex_per_kwh`, `capex_per_kw` | Team doc: NREL 2025 update ([NREL/TP-6A40-93281](https://docs.nrel.gov/docs/fy25osti/93281.pdf)) scaled to a 2027 start. Not checked against the report; utility-scale, so a campus install may cost more. See also [NREL ATB 2025, utility-scale battery storage](https://atb.nlr.gov/electricity/2025/utility-scale_battery_storage) |
-| Fixed O&M | $48/kW-yr | `Econ.fixed_om_per_kw_yr` | Team doc: NREL, ~4 % of 4-h system $/kW capex; covers degradation at ~1 cycle/day |
+| Fixed O&M | **$4.59/kW-yr** (excludes augmentation) when augmentation is modelled; **$48/kW-yr** all-in when it is not | `Econ.fixed_om_per_kw_yr`, `om_all_in_per_kw_yr`, `om_rate` | $4.59: [PNNL-33283 (2022)](https://www.pnnl.gov/sites/default/files/media/file/ESGC%20Cost%20Performance%20Report%202022%20PNNL-33283.pdf) §4.1.2.1, LFP 10 MW 4 h, 2021$: 0.43 % of direct capital (inspections, filters, software) + power-equipment refurbishment (30 % every 10 yr). $48: team doc / NREL, 4 % of capex, which includes augmentation ("will counteract degradation such that the system will be able to perform at rated capacity throughout its lifetime", [NREL/TP-6A40-93281](https://docs.nlr.gov/docs/fy25osti/93281.pdf) p. 18). PNNL's figure is low-end (2021$, likely excludes insurance and asset management); the "$48 AND augmentation" sensitivity is the upper bound |
 | Lifetime | 15 yr, no replacement | `Econ.years` | Team doc: NREL Li-ion lifetime |
 
 ### Finance
@@ -250,7 +356,7 @@ parameter document (internal). "User" = a value chosen or supplied by the projec
 | Discount rate | 5 % nominal | `Econ.discount` | Team doc |
 | Inflation | 2.5 %/yr on all benefits and O&M | `Econ.inflation` | Team doc |
 | ITC | 0 % and 30 % | `npv_report` | IRA §48E clean electricity ITC (storage eligible); tax-exempt entities can claim it via elective (direct) pay: [IRS elective pay FAQ](https://www.irs.gov/credits-deductions/elective-pay-and-transferability-frequently-asked-questions-elective-pay), [Treasury ITC elective pay explainer](https://home.treasury.gov/system/files/8861/ITC%20Elective%20Pay%20Explainer%20vF%201224_0.pdf), [DOE fact sheet for schools and universities](https://app.energy.gov/op-elective-pay-tool/files/fact-sheets/How%20to%20Access%20Clean%20Energy%20Tax%20Credits%20Using%20Elective%20Pay%20-%20Schools%20and%20Universities.pdf). Check current eligibility dates, phase-outs and domestic-content rules after the 2025 tax law changes |
-| Benefits counted | energy savings (LMP) + B-20 demand savings + avoided RA + avoided unserved load × VOLL − fixed O&M | `bess_model.npv` | |
+| Benefits counted | energy savings (LMP) + B-20 demand savings + avoided RA + avoided unserved load × VOLL − fixed O&M − augmentation top-ups; capex includes the day-1 oversize | `bess_model.npv` | |
 
 ## Limitations to state in the report
 
@@ -274,6 +380,11 @@ parameter document (internal). "User" = a value chosen or supplied by the projec
    understates annual energy savings and can miss a monthly peak.
 8. **Battery costs are utility-scale** (NREL) and were taken from the team doc without checking against the report;
    a campus installation is likely to cost more.
+9. **Degradation is handled in the economics, not the dispatch.** Augmentation keeps usable MWh at nameplate, so the
+   year-1 dispatch is used for all 15 years. Fade and augmentation follow PNNL's LCOS method (linear throughput fade,
+   uniform across racks, DC-block top-ups). Not modelled: round-trip efficiency loss with age, inverter headroom for
+   added modules, per-event mobilization costs (which would favor fewer, larger top-ups), and calendar fade by
+   default. PNNL's $4.59/kW-yr O&M is low-end; results with NREL's all-in $48 are given as a sensitivity.
 
 ## Why the packaged tools likely struggled
 
