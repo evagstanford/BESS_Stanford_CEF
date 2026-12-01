@@ -109,8 +109,8 @@ DEFAULT_BATTERIES = [
     Battery("No BESS", 0, 4),
     Battery("10 MW x 4h", 10, 4),
     Battery("20 MW x 4h", 20, 4),
-    Battery("20 MW x 8h", 20, 8),
-    Battery("50 MW x 4h", 50, 4),
+    Battery("15 MW x 8h", 15, 8),     # lifetime winner (lifetime.py, 1.25 %/yr)
+    Battery("34 MW x 4h", 34, 4),     # best 4-hour size, same run
 ]
 
 

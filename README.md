@@ -79,7 +79,7 @@ Both stages use the same year-long dispatch LP, tariff, RA rule, VOLL and 54 MW 
 
 | Stage | Folders | Question | Method |
 |---|---|---|---|
-| 1. Screening and operations | `results_2022` … `results_2025`, `results_2025_noRA` | What does a battery do on Stanford's load, and how robust is its value across years and to RA? | Four preset batteries (10×4, 20×4, 20×8, 50×4 MW × h) at fixed load multipliers ×1.0–1.3, each price/load year 2022–2025. Dispatch charts, peak reduction, stress tests, CO₂, NPV. `noRA` re-optimizes the 2025 dispatch with no RA commitment |
+| 1. Screening and operations | `results_2022` … `results_2025`, `results_2025_noRA` | What does a battery do on Stanford's load, and how robust is its value across years and to RA? | Four batteries: two presets (10×4, 20×4 MW × h) and the two Stage 2 finalists (15×8, 34×4) at fixed load multipliers ×1.0–1.3, each price/load year 2022–2025. Dispatch charts, peak reduction, stress tests, CO₂, NPV. `noRA` re-optimizes the 2025 dispatch with no RA commitment |
 | 2. Sizing and lifetime | `results_sweep_2025` → `results_optsize_2025` → `results_lifetime_2025` → `results_finalists_2025`; `results_buildout_2025` | How big should it be, how does it age as load grows, and should it be built in phases? | MW × duration grid; sizing LP; one 2027 install over 2027–2041 with EIA load growth; tornado; finalist charts; phased build-out search |
 
 Stage 2 refines Stage 1: continuous sizes instead of four presets, a load path instead of static multipliers, and a
@@ -97,29 +97,38 @@ $0.4M, but it costs $45.7M against $34.4M up front. 8 h is preferred because:
 
 Nominal payback is about 2034 (`results_finalists_2025/savings_by_year.csv`).
 
+The two finalists are close on NPV, and which one leads depends on load growth. At fixed load (×1.0, no growth),
+34 MW × 4 h is slightly ahead in every price year: $15.3M against $14.9M in 2025, and $33.8M against $29.4M in 2022.
+15 MW × 8 h is ahead only once load grows. The choice of 8 h therefore rests on robustness, not on a large NPV gap:
+- if avoided RA isn't credited, it loses $13.9M against $24.5M for 34 × 4 h (`results_2025_noRA`, ×1.0, no ITC);
+- it costs $11M less up front;
+- it saves about $680k/yr on B-20 demand charges, while 34 × 4 h saves roughly nothing, because holding RA every evening
+  leaves it no energy to shave peaks (`results_finalists_2025/monthly_peak.png`).
+
 **2. Avoided RA is most of the value, and the size depends on it.**
 - For the 15 × 8 battery in 2027, avoided RA is $3.6M of $4.5M gross savings. B-20 demand charges are $0.7M and energy arbitrage is $0.2M.
-- In `results_2025_noRA`, with the dispatch re-optimized without RA, only 10 MW × 4 h is positive: +$1.2M, or +$5.1M with ITC. Every 20 MW or larger battery is negative, even with ITC.
+- In `results_2025_noRA`, with the dispatch re-optimized without RA, only 10 MW × 4 h is positive: +$1.2M, or +$5.1M with ITC. Every larger battery is negative at ×1.0, even with ITC: 20 × 4 h −$8.6M, 15 × 8 h −$13.9M, 34 × 4 h −$24.5M without ITC (−$1.0M, −$4.2M, −$11.8M with it).
 - In the sweep, the best size shrinks with the RA price: 15 MW × 8 h at the base price, 5 MW × 8 h at $14 flat, and about 5 MW × 2 h at $0–5. The $0–5 rows use the RA-tuned dispatch, so they understate those cases slightly.
 - The battery case is therefore mainly a case about whether Stanford's avoided RA procurement is real (see *RA and Slice-of-Day* below).
 
-**3. The result holds across price years.** NPV of 20 MW × 8 h at ×1.0:
+**3. The result holds across price years.** NPV at ×1.0, no ITC:
 
-| Year | 2022 | 2023 | 2024 | 2025 |
+| Battery | 2022 | 2023 | 2024 | 2025 |
 |---|---|---|---|---|
-| NPV | $32.0M | $19.9M | $15.4M | $14.4M |
+| 15 MW × 8 h | $29.4M | $19.5M | $15.4M | $14.9M |
+| 34 MW × 4 h | $33.8M | $22.3M | $17.6M | $15.3M |
 
 2022 (heat wave, high gas prices) is the best year. In the tornado, using 2022 instead of 2025 moves the finalist from $18.8M to $46.8M.
 
 **4. Load growth turns the battery into a reliability asset.** Against the 54 MW import limit, using 2025 load:
 
-| Load | No BESS | 10 MW × 4 h | 20 MW × 4 h and larger |
+| Load | No BESS | 10 MW × 4 h | 20 MW × 4 h, 15 MW × 8 h, 34 MW × 4 h |
 |---|---|---|---|
 | ×1.1 | 1 day, 0.4 MWh shed | none | none |
 | ×1.2 | 8 days, 41 MWh | none | none |
 | ×1.3 | 49 days, 473 MWh | 2 days, 28 MWh | none |
 
-At ×1.3 every battery's NPV jumps to $86–95M, mostly from avoided load shedding valued at VOLL ($15,000/MWh). Treat
+At ×1.3 every battery's NPV jumps to $86–96M, mostly from avoided load shedding valued at VOLL ($15,000/MWh). Treat
 those values as indicative, because they scale with VOLL. On the 2022 heat day at 2041 load (1.25 %/yr), the campus
 sheds 56 MWh without a battery and none with either finalist.
 
@@ -132,21 +141,21 @@ sheds 56 MWh without a battery and none with either finalist.
 - **Recommendation:** install ~15 MW × 8 h, reserve site space and interconnection for expansion, and decide the second tranche once StanfordNext and compute load are known.
 
 **6. Peak and stress days.**
-- With peak-targeted dispatch at ×1.0 (2025), 20 MW × 8 h lowers the highest 4–9 PM draw from 45.9 to 25.9 MW, and 10 MW × 4 h lowers it to 35.9 MW.
+- With peak-targeted dispatch at ×1.0 (2025), the highest 4–9 PM draw falls from 45.9 MW to 30.9 MW with 15 MW × 8 h, 19.5 MW with 34 MW × 4 h, and 35.9 MW with 10 MW × 4 h.
 - Every battery size carries the 2022 heat-wave day and the one-chiller-out proxy at ×1.0 without shedding load.
 - Cost-minimizing dispatch does not target the peak. Peak figures come from the `peakobj_*` columns.
 
 **7. Emissions are a small side effect, and their sign depends on the dispatch.**
-- Cost-minimizing dispatch with RA avoids 0.2–1.4 kt CO₂/yr (2025, ×1.0).
-- Without RA, 20 MW × 8 h and 50 MW × 4 h *increase* emissions by ~0.7–0.8 kt/yr, because price arbitrage plus the 15 % round-trip loss doesn't follow marginal emissions.
-- Peak-targeted dispatch avoids 1.7–5.6 kt/yr.
+- Cost-minimizing dispatch with RA avoids 0.4–1.2 kt CO₂/yr (2025, ×1.0); 15 MW × 8 h avoids the least (0.4 kt).
+- Without RA, 15 MW × 8 h and 34 MW × 4 h *increase* emissions by ~0.4–0.5 kt/yr, because price arbitrage plus the 15 % round-trip loss doesn't follow marginal emissions.
+- Peak-targeted dispatch avoids 1.7–4.8 kt/yr (4.5 kt for 15 MW × 8 h).
 - CO₂ supports the case but does not drive it.
 
 ### Reliability metrics: what is reported and what is not
 
 - **Reported:** loss-of-load days per year (`days_with_shed`) and unserved energy (`unserved_mwh`), measured against the 54 MVA import limit on historical load. These are deterministic counts on each data year.
 - **Not reported: LOLE / LOLP.** Those need a probabilistic model, e.g. Monte Carlo over load, feed outages and chiller failures. With four historical years, the deterministic counts are the defensible measure.
-- **Not used: ELCC.** CPUC no longer uses ELCC to count storage under slice-of-day. The campus-level equivalent is **load-carrying capability**: how much growth each battery absorbs with zero shed. That is between ×1.0 and ×1.1 with no battery, at least ×1.2 with 10 × 4, and more than ×1.3 with 20 MW or larger (finer steps between ×1.2 and ×1.3 would pin these down).
+- **Not used: ELCC.** CPUC no longer uses ELCC to count storage under slice-of-day. The campus-level equivalent is **load-carrying capability**: how much growth each battery absorbs with zero shed. That is between ×1.0 and ×1.1 with no battery, at least ×1.2 with 10 × 4, and more than ×1.3 with 20 MW × 4 h, 15 MW × 8 h or 34 MW × 4 h (finer steps between ×1.2 and ×1.3 would pin these down).
 
 ### RA and Slice-of-Day
 
@@ -430,7 +439,7 @@ parameter document (internal). "User" = a value chosen or supplied by the projec
 | Stress (heat-wave) days | 2022-09-06, 2023-08-15, 2024-09-30, 2025-09-23 | `--heatwave` | User |
 | Typical day | summer weekday with median peak | `--typical auto` | Model rule |
 | Load growth | ×1.0, 1.1, 1.2, 1.3 on measured load | `--growth` | User (StanfordNext / new compute) |
-| Battery sizes | 10 MW × 4 h, 20 MW × 4 h, 20 MW × 8 h, 50 MW × 4 h | `DEFAULT_BATTERIES` | User |
+| Battery sizes | 10 MW × 4 h, 20 MW × 4 h, 15 MW × 8 h, 34 MW × 4 h (`--batteries` to change) | `DEFAULT_BATTERIES` | User (presets); finalists from `lifetime.py` |
 
 ### Site and tariff
 

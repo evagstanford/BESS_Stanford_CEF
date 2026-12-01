@@ -37,6 +37,8 @@ ap.add_argument("--ra", default=None,
 ap.add_argument("--co2", default="auto",
                 help="marginal emissions file (timestamp, co2 kg/MWh) from prep_sgip_moer.py; "
                      "'auto' = data/moer_<year>_pge.csv if present; 'none' = no emissions")
+ap.add_argument("--batteries", default=None,
+                help="comma-separated battery names, e.g. '10 MW x 4h,15 MW x 8h' (default: bess_model.DEFAULT_BATTERIES)")
 ap.add_argument("--out", default="results")
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
@@ -53,12 +55,17 @@ if a.ra is not None:
     site.ra_commit = site.ra_q3_per_kw_month > 0 or site.ra_other_per_kw_month > 0
 print(f"import limit {site.import_limit_mw:.2f} MW (54 MVA x pf {a.pf}); "
       f"excluding outage days {', '.join(m.KNOWN_OUTAGES)}")
-bats = m.DEFAULT_BATTERIES
+bats = ([m.Battery("No BESS", 0, 4)] + [m.battery_from_name(n.strip()) for n in a.batteries.split(",")]
+        if a.batteries else m.DEFAULT_BATTERIES)
 growth = [float(g) for g in a.growth.split(",")]
 yr = df.loc[str(a.year)]
 
 COL = {"No BESS": "#888888", "10 MW x 4h": "#4C9BE8", "20 MW x 4h": "#1F5FAD",
+       "15 MW x 8h": "#00b894", "34 MW x 4h": "#6a4ce2",          # finalist colors, as in finalists.py
        "20 MW x 8h": "#7B3FB5", "50 MW x 4h": "#D9534F"}
+_EXTRA = ["#f2a600", "#ee7fac", "#008a17", "#f47230"]
+for _i, _b in enumerate(b for b in bats if b.name not in COL):
+    COL[_b.name] = _EXTRA[_i % len(_EXTRA)]
 
 # ---------------------------------------------------------------- 1. annual
 print("1. annual runs ...")
@@ -293,10 +300,14 @@ for ax, gs in zip(axs, (1.0, max(growth))):
     nb_shed = nb["unserved_mwh"] > 1e-3
     ax.scatter(nb["peak_window_mw"], nb["energy_cost"] / 1e3, s=50, label="No BESS", zorder=3,
                color="white" if nb_shed else "#888", edgecolor="#888", lw=1.5)
-    shed_pts = []
+    shed_pts, single_pts = [], []
     for b in bats[1:]:
         c = curves[(curves.battery == b.name) & (curves.growth == gs)]
-        ax.plot(c.peak_window_mw, c.energy_cost / 1e3, "o-", ms=3, color=COL[b.name], label=b.name)
+        one = len(c) and c.peak_window_mw.max() - c.peak_window_mw.min() < 0.1
+        if one:
+            single_pts.append(b.name)
+        ax.plot(c.peak_window_mw, c.energy_cost / 1e3, "o-", ms=3, color=COL[b.name],
+                label=b.name + (" (one point: no tradeoff)" if one else ""))
         s = c[c.unserved_mwh > 1e-3]
         if len(s):
             ax.scatter(s.peak_window_mw, s.energy_cost / 1e3, s=40, facecolor="white",
@@ -311,12 +322,21 @@ for ax, gs in zip(axs, (1.0, max(growth))):
     if shed_pts:
         ax.text(.02, .02, "hollow markers = load shed, not priced here:\n" + "\n".join(shed_pts),
                 transform=ax.transAxes, fontsize=7, color="#444", va="bottom")
+    ax.ticklabel_format(axis="x", useOffset=False)
+    xs = list(curves[curves.growth == gs].peak_window_mw) + [nb["peak_window_mw"]]
+    if max(xs) - min(xs) < 0.5:          # every case pinned at the import limit: show the limit, not a 1e-4 MW range
+        ax.set_xlim(site.import_limit_mw - 4, site.import_limit_mw + 1)
+        ax.axvline(site.import_limit_mw, color="red", ls="--", lw=1)
+        ax.text(site.import_limit_mw - 0.1, .5, "every case at the\n54 MW import limit", transform=ax.get_xaxis_transform(),
+                ha="right", va="center", fontsize=7.5, color="#444")
     ax.set_xlabel("max grid draw 4-9 PM (MW)")
     ax.set_ylabel("daily energy cost, $k\n(excludes unserved load; see labels)")
     ax.set_title(f"Heat-wave day {hw_day.date()}, load x{gs:.1f}", fontsize=10)
     ax.grid(alpha=.3)
 axs[0].legend(fontsize=8)
-fig.tight_layout(); fig.savefig(f"{a.out}/tradeoff_heatwave.png", dpi=130); plt.close(fig)
+fig.text(.01, .01, "One point = no tradeoff that day: with the charge the battery starts the day with (from the year-long run), "
+         "its cheapest schedule already gives its lowest 4-9 PM draw.", fontsize=7, color="#444")
+fig.tight_layout(rect=(0, .04, 1, 1)); fig.savefig(f"{a.out}/tradeoff_heatwave.png", dpi=130); plt.close(fig)
 
 # ---------------------------------------------------------------- 4. stress tests
 print("4. stress tests ...")
