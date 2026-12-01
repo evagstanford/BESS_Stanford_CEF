@@ -1,0 +1,5 @@
+load_x,battery,peak_load_mw,peak_4_9pm_import_mw,unserved_mwh,energy_cost_k,unserved_cost_k,total_cost_k
+1.0,No BESS,50.24,49.58,0.0,336.5,0.0,336.5
+1.0,15 MW x 8h,50.24,34.66,0.0,276.24,0.0,276.24
+1.3,No BESS,65.31,54.0,95.34,395.06,1430.17,1825.23
+1.3,15 MW x 8h,65.31,54.0,4.99,399.5,74.8,474.3

@@ -397,6 +397,9 @@ sets the B-20 demand charge, at 2027 and 2041 load, with each battery's annual d
 (nominal savings by stream, top-ups, payback). Lifetime values come from the cache; the dispatch series are 12 year-long
 runs (~1 min in parallel).
 
+`heatwave_compare.py` draws `results_finalists_2025/heatwave_compare_15x8.png` (and `.csv`): the 2022-09-06 heat wave,
+no battery vs 15 MW × 8h, at actual load and at ×1.3 (4 year-long 2022 runs, ~20 s). `--battery` and `--growth` change the comparison.
+
 The EIA rate is national (all sectors), applied to Stanford's whole load shape. A large single project such as a
 data center would add a flat step instead and is not modelled.
 
