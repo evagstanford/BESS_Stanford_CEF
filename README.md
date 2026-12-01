@@ -311,6 +311,34 @@ Outputs:
 - `stress_totals.csv`: every growth case.
 - Caches: `heat_2022load_<P>prices.csv`.
 
+*Reliability* (`lole.py`, same `--load` and `--out`). Metrics at the 54 MW import limit for 2027–2041, with no
+battery and each finalist, for the base and heat-wave cases:
+- LOLE: days/yr with any load shed; planning standard 0.1 day/yr, i.e. 1 day in 10 years.
+- LOLH: hours/yr with any load shed.
+- EUE: expected unserved energy, MWh/yr.
+- LOLP: per day (LOLE/365) and per year (chance of at least one shed day).
+
+How shed is calculated:
+- No battery: shed = max(0, load × growth − 54 MW) on the model's days. This is checked against the No BESS runs
+  and matches exactly.
+- With a battery, the dispatch alone sheds nothing except 15 MW × 8h at ×1.3 load in heat-wave weather. Those runs
+  are re-solved to count hours.
+- Battery availability uses a forced outage rate f: LOLE = B + f(N − B). Here N is no-battery shed days and B is
+  days the battery itself sheds; LOLH and EUE work the same way.
+- f = 5.4% is the CPUC SERVM battery-storage EFOR for the RA 2024 study year ([CPUC Workshop 9 outage-rate slides,
+  Jan 2022](https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/energy-division/documents/resource-adequacy-homepage/workshop-9-ed_outage-rate-slides-1-17-2022.pdf),
+  p. 4, from NERC GADS).
+- The band is 2.1% (failure to start only: 1 − 97.9% startup probability, same table) to 10.8% (2× base; an
+  assumption, not sourced).
+
+Caveats:
+- Days are treated as independent, so the annual LOLP is optimistic for multi-day outages.
+- The model spreads shed load as a constant low level (`smooth_shed`), which raises LOLH relative to EUE.
+- Feeder outages are not modelled.
+
+Outputs: `lole.png` (LOLE by year at `--rate`), `lole_summary.csv/.png` (2041, every growth case), `lole_by_year.csv`,
+`lole_battery_shed.csv` (cache).
+
 *CO₂* = Σ charge × MOER − Σ discharge × MOER per 15 min (`co2_by_year.csv`, `co2_totals.csv`, `co2_by_year.png`),
 for every weather year with a `data/moer_<year>_pge.csv`, averaged. It needs `--load` and solves 15 year-long runs per
 year with MOER loaded (cached in `co2_annual_<year>.csv`). Without MOER files only the bill is written.

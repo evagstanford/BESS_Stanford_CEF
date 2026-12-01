@@ -66,6 +66,7 @@ ap.add_argument("--moer-decline", type=float, default=0.0,
                 help="MOER falls this fraction per year after --year (e.g. 0.03); 0 = held flat")
 ap.add_argument("--workers", type=int, default=None)
 ap.add_argument("--out", default="results_bill_2025")
+ap.add_argument("--ra", default=None, help="avoided RA $/kW-month: \"Q3,other\" or one value; 0 = no RA (use a separate --out and --cache)")
 
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
 BAT_COL = ["#00b894", "#6a4ce2", "#f2a600"]          # same slots as finalists.py
@@ -434,6 +435,7 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     site, ec = m.Site(), m.Econ()
+    m.apply_ra(site, a.ra)
     names = [s.strip() for s in a.batteries.split(",")]
     col = dict(zip(names, BAT_COL)); col["No BESS"] = NB_COL
     levels = [round(float(x), 6) for x in a.levels.split(",")]

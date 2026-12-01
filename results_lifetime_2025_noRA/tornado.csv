@@ -1,0 +1,9 @@
+input,low_label,npv_a,high_label,npv_b,span
+Load growth (EIA AEO),1.2%/yr,6.667,1.2%/yr,6.667,0.0
+"RA price, $/kW-mo (CPUC system avg)",$14 flat (2023),6.667,$26 flat (2024),6.667,0.0
+Capacity fade,"40% / 4,800 cycles",6.986,+1%/yr calendar,6.188,0.798
+O&M + augmentation method,PNNL $4.59 + explicit aug (base),6.667,NREL $48 all-in,5.624,1.043
+Value of lost load,$10k/MWh,5.762,$20k/MWh,7.573,1.811
+ITC (elective pay),0% (base),6.667,30%,8.686,2.019
+Capex + cost path (NREL 2025),low case,8.236,high case,4.926,3.31
+Discount rate (nominal),3%,9.094,7%,4.733,4.361

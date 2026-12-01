@@ -49,6 +49,7 @@ ap.add_argument("--levels", default="1.0,1.1,1.2,1.25,1.3")
 ap.add_argument("--dispatch-prices", type=int, default=2025, help="LMP year for the heat-wave dispatch chart")
 ap.add_argument("--workers", type=int, default=None)
 ap.add_argument("--out", default="results_bill_2025")
+ap.add_argument("--ra", default=None, help="avoided RA $/kW-month: \"Q3,other\" or one value; 0 = no RA (use a separate --out and --cache)")
 
 KEEP = ["saving_vs_no_battery_15yr_M", "avoided_outage_15yr_M", "total_value_15yr_M", "total_value_pv_M",
         "npv_without_voll_M", "unserved_mwh_15yr", "outage_cost_voll_15yr_M"]
@@ -235,6 +236,7 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     site, ec = m.Site(), m.Econ()
+    m.apply_ra(site, a.ra)
     names = [s.strip() for s in a.batteries.split(",")]
     col = dict(zip(names, BAT_COL)); col["No BESS"] = NB_COL
     levels = [round(float(x), 6) for x in a.levels.split(",")]
@@ -265,7 +267,7 @@ def main():
     for k in ("total_value_15yr_M", "total_value_pv_M"):
         T[f"{k}_min"], T[f"{k}_max"] = g[k].min(), g[k].max()
     T = T.reset_index()
-    T.round(3).to_csv(f"{a.out}/stress_totals.csv", index=False)
+    T.round(3).assign(growth_rate=T.growth_rate).to_csv(f"{a.out}/stress_totals.csv", index=False)
 
     value_chart(T, names, col, a.rate, site, H, base_years, f"{a.out}/stress_value.png")
     shed_chart(rows, names, col, rates, gp, H, f"{a.out}/shed_vs_load.png")
