@@ -96,51 +96,11 @@ sens = pd.DataFrame(sens)
 sens.round(3).to_csv(f"{a.out}/sweep_aug_sensitivity.csv", index=False)
 
 # ---------------------------------------------------------------- chart: NPV vs MW
-# Categorical slots in fixed order (dataviz reference palette): one hue per duration.
-SLOTS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]
-INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
-base = t[(t.ra_scheme == npv_report.RA_BASE)]
-nc = 2 if len(growth) > 1 else 1
-nr = int(np.ceil(len(growth) / nc))
-# own y-axis per panel: at high growth avoided unserved load (VOLL) dwarfs everything else
-fig, axs = plt.subplots(nr, nc, figsize=(6.2 * nc, 3.9 * nr + 0.9), squeeze=False)
-for ax in axs.flat[len(growth):]:
-    ax.set_visible(False)
-for ax, gs in zip(axs.flat, growth):
-    best_txt = []
-    for i, h in enumerate(hours):
-        col = SLOTS[i % len(SLOTS)]
-        for itc, ls, mfc in ((0.0, "-", col), (0.3, "--", "white")):
-            s_ = base[(base.growth == gs) & (base.hours == h) & (base.itc == itc)].sort_values("power_mw")
-            ax.plot(s_.power_mw, s_.npv, ls, color=col, lw=2, marker="o", ms=6, mfc=mfc, mec=col,
-                    mew=1.5, label=f"{h:g} h, {'30 % ITC' if itc else 'no ITC'}")
-            if itc == 0.0 and len(s_):
-                best = s_.loc[s_.npv.idxmax()]
-                ax.plot(best.power_mw, best.npv, marker="*", ms=15, color=col, mec="white", mew=1.2, zorder=6)
-                best_txt.append(f"{h:g} h: {best.power_mw:g} MW, {best.npv:+.1f} \\$M")
-    ax.text(.98, .97, "best, no ITC (★)\n" + "\n".join(best_txt), transform=ax.transAxes, ha="right",
-            va="top", fontsize=7.5, color=INK, linespacing=1.4,
-            bbox=dict(boxstyle="round,pad=.4", fc="white", ec=GRID))
-    ax.axhline(0, color=INK, lw=.8)
-    ax.grid(color=GRID, lw=.6); ax.set_axisbelow(True)
-    for sp in ("top", "right"):
-        ax.spines[sp].set_visible(False)
-    ax.set_xlabel("battery power (MW)", color=INK)
-    ax.set_ylabel("15-yr NPV (\\$M)", color=INK)
-    ax.set_title(f"load x{gs:.1f}", fontsize=10, color=INK)
-h_, l_ = axs[0][0].get_legend_handles_labels()
-fig.legend(h_, l_, loc="upper center", ncol=min(len(l_), 6), fontsize=8, frameon=False,
-           bbox_to_anchor=(.5, 1 - .55 / fig.get_figheight()))
-fig.suptitle(f"15-year NPV by battery size, {a.year} prices, RA {npv_report.RA_BASE.replace('$', chr(92) + '$')}/kW-mo "
-             "(y-axes differ by panel)", fontsize=11, color=INK)
-fig.text(.01, .01, "Capex \\$217/kWh + \\$335/kW incl. day-1 oversize for fade; fade 40 % per 3,840 full cycles (PNNL LFP); "
-         "top-ups every 5 yr hold nameplate MWh, DC block at NREL mid-case \\$/kWh (no ITC on top-ups).\nFixed O&M \\$4.59/kW-yr excl. augmentation (PNNL). "
-         "5 % nominal discount, 2.5 % escalation. At load x1.2-1.3 most value is avoided unserved load at VOLL \\$15k/MWh.",
-         fontsize=7, color=INK2)
-fig.tight_layout(rect=(0, .05, 1, 1 - 1.0 / fig.get_figheight()))
-fig.savefig(f"{a.out}/sweep_npv.png", dpi=150); plt.close(fig)
+import charts
+charts.plot_sweep_npv(t, npv_report.RA_BASE, f"{a.out}/sweep_npv.png", year=a.year)
 
 # ---------------------------------------------------------------- console summary
+base = t[t.ra_scheme == npv_report.RA_BASE]
 b0 = base[base.itc == 0.0]
 cols = ["growth", "battery", "cycles_yr", "fade_per_yr", "capex", "pv_energy", "pv_demand", "pv_ra",
         "pv_reliability", "pv_om", "pv_augmentation", "npv"]

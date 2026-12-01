@@ -205,41 +205,10 @@ sched_tab.round(3).to_csv(f"{a.out}/buildout_schedules.csv", index=False)
 best = pd.DataFrame(best)
 best.round(3).to_csv(f"{a.out}/buildout_best.csv", index=False)
 
-# ---------------------------------------------------------------- chart: fleet MW over time
-# same hue per duration as size_sweep.py (2 h blue, 4 h orange, 8 h aqua)
-DUR_COL = {2.0: "#257de0", 4.0: "#f47230", 8.0: "#00b894"}
-SLOTS = ["#f2a600", "#ee7fac", "#008a17"]
-INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
-base_v = list(VARIANTS)[0]
-fig, (ax, axg) = plt.subplots(2, 1, figsize=(9, 6.2), sharex=True, gridspec_kw=dict(height_ratios=[3, 1.2]))
-last_ret = max(int(p_.rsplit(" ", 1)[1]) for lbl in best.best_schedule
-               for p_ in lbl.split(" (")[0].split(" + ")) + L
-yrs = np.arange(S, last_ret + 1)
-for i, h in enumerate(hours):
-    col = DUR_COL.get(h, SLOTS[i % len(SLOTS)])
-    bb = best[(best.hours == h) & (best.variant == base_v)].iloc[0]
-    for sched_lbl, ls, npv_ in ((bb.best_schedule, "-", bb.best_npv), (bb.best_once, ":", bb.once_npv)):
-        parts = [p.split(" MW ") for p in sched_lbl.split(" (")[0].split(" + ")]
-        sch = [(int(y), float(P)) for P, y in parts]
-        fl = [sum(P for k, P in sch if k <= y < k + L) for y in yrs]
-        ax.step(yrs, fl, where="post", ls=ls, color=col, lw=2,
-                label=f"{h:g} h {'best phased' if ls == '-' else 'best build-once'}: {sched_lbl.split(' (')[0]}  (NPV {npv_:+.1f} $M)")
-ax.set_ylabel("installed MW", color=INK)
-ax.legend(fontsize=7.5, frameon=False, loc="upper left")
-axg.plot(yrs, [growth_at(y) for y in yrs], color=INK2, lw=2)
-axg.set_ylabel("load multiplier", color=INK)
-for x in (ax, axg):
-    x.grid(color=GRID, lw=.6); x.set_axisbelow(True)
-    for sp in ("top", "right"):
-        x.spines[sp].set_visible(False)
-fig.suptitle(f"Battery build-out from {S}: installed MW by year ({a.year} prices, load x1.0 -> x{a.growth_end:g} by {a.ramp_end})",
-             fontsize=10.5, color=INK)
-fig.text(.01, .01, "Each tranche runs 15 yr at nameplate: oversize + 5-yr DC-block top-ups for linear fade (PNNL LFP, 40 % per 3,840 cycles); "
-         "O&M \\$4.59/kW-yr excl. augmentation (PNNL).\nCapex, O&M and top-ups on the NREL 2025 mid cost path. No ITC. "
-         "VOLL \\$15k/MWh; RA \\$38 Jul-Sep / \\$14 other. Cash flows until the last tranche retires.",
-         fontsize=7, color=INK2)
-fig.tight_layout(rect=(0, .05, 1, .95))
-fig.savefig(f"{a.out}/buildout_fleet.png", dpi=150); plt.close(fig)
+# ---------------------------------------------------------------- chart: best phased fleet as a timeline
+import charts
+charts.plot_buildout_timeline(best, sched_tab, f"{a.out}/buildout_timeline.png", start=S, ramp_end=a.ramp_end,
+                              growth_end=a.growth_end, year=a.year)
 
 pd.set_option("display.width", 250)
 print(best[["hours", "variant", "best_schedule", "best_npv", "best_horizon", "best_once", "once_npv",

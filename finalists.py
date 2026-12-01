@@ -4,7 +4,9 @@ Charts for the finalist batteries (default 15 MW x 8h and 34 MW x 4h, from lifet
   1. demand_vs_battery.png  how far campus load rises above the 54 MW import limit each year
                             2027-2041 (EIA growth range), against each battery's MW and usable MWh
   2. dispatch_year.png      a full year of dispatch at the last year's load (2041, middle rate):
-                            battery charge/discharge by day and hour, plus each month's peak import
+                            battery charge/discharge by day and hour
+     monthly_peak.png       each month's peak grid import (sets the B-20 demand charge) at 2027 and
+                            2041 load, with each battery's annual demand-charge savings
   3. heatday.png            the extreme heat day (default 2022-09-06) at actual load and at 2041
                             load: load, grid import, battery, unserved load; that day's savings
   4. savings_by_year.png    nominal savings per year by stream, capex, top-ups and payback year
@@ -14,7 +16,7 @@ usage:
 
 Lifetime numbers reuse the cached annual runs (--cache); the year-long dispatch series for charts
 2 and 3 are solved here (one year LP per battery and load level, in parallel).
-Outputs (in --out): the four PNGs, heatday_savings.csv, savings_by_year.csv, demand_vs_battery.csv
+Outputs (in --out): the five PNGs, heatday_savings.csv, savings_by_year.csv, demand_vs_battery.csv, monthly_peak.csv
 """
 import argparse, os
 import concurrent.futures as cf
@@ -85,7 +87,7 @@ def main():
     levels = [round(float(x), 6) for x in a.levels.split(",")]
     years = np.arange(ec.start_year, ec.start_year + ec.years)
     gp = {r: m.growth_path(r, ec, a.year) for r in rates}
-    g_last = float(gp[mid][-1])
+    g_first, g_last = float(gp[mid][0]), float(gp[mid][-1])
     hday = pd.Timestamp(a.heat_day)
 
     df = m.load_stanford_file(a.load)
@@ -96,7 +98,7 @@ def main():
         frames[y] = (df.loc[str(y)], pr)
 
     # ------------------------------------------------------------ year-long dispatch series
-    tasks = [(a.year, g_last, n) for n in ["No BESS"] + names]
+    tasks = [(a.year, s, n) for s in (g_first, g_last) for n in ["No BESS"] + names]
     tasks += [(hday.year, s, n) for s in (1.0, g_last) for n in ["No BESS"] + names]
     workers = a.workers or m.default_workers(0.6)
     print(f"{len(tasks)} year-long runs on {workers} processes ...", flush=True)
@@ -163,8 +165,8 @@ def main():
 
     # ------------------------------------------------------------ 2. a year of dispatch
     cmap = LinearSegmentedColormap.from_list("div", ["#b8312f", "#f08b8b", "#efefef", "#84b9f3", "#1757ac"])
-    fig = plt.figure(figsize=(12, 3.0 * len(names) + 3.4))
-    gs_ = fig.add_gridspec(len(names) + 1, 2, width_ratios=[40, 1], height_ratios=[1] * len(names) + [1.05], hspace=.45, wspace=.03)
+    fig = plt.figure(figsize=(12, 3.0 * len(names) + 1.2))
+    gs_ = fig.add_gridspec(len(names), 2, width_ratios=[40, 1], hspace=.45, wspace=.03)
     for i, n in enumerate(names):
         ser = R[(a.year, g_last, n)][1]
         net = (ser.discharge - ser.charge)
@@ -181,24 +183,60 @@ def main():
         cyc = R[(a.year, g_last, n)][0].discharged_mwh.sum() / m.battery_from_name(n).energy_mwh
         ax.set_title(f"{n}: net battery power ({cyc:.0f} full cycles/yr)", loc="left", fontsize=10)
         cb = fig.colorbar(im, cax=cax); cb.set_label("MW (+ discharge, - charge)", fontsize=8); cb.outline.set_visible(False)
-    ax = fig.add_subplot(gs_[len(names), 0])
-    for n in ["No BESS"] + names:
-        d = R[(a.year, g_last, n)][0]
-        mp_ = d.assign(month=pd.to_datetime(d.date).dt.to_period("M")).groupby("month").day_peak_mw.max()
-        ax.plot(mp_.index.to_timestamp() + pd.Timedelta(days=14), mp_.values, "-o", ms=5, lw=2, color=col[n],
-                mec="white", mew=1, label="no battery" if n == "No BESS" else n)
-    ax.axhline(lim, color=INK, lw=1, ls="--"); ax.text(ax.get_xlim()[0], lim, " 54 MW import limit", va="bottom", fontsize=8, color=INK)
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b")); ax.xaxis.set_major_locator(mdates.MonthLocator())
-    ax.set_ylabel("monthly peak import (MW)")
-    ax.set_title("Monthly peak grid import, which sets the B-20 demand charge (no battery: load above 54 MW is shed;\n"
-                 "34 MW x 4h raises some winter peaks because recharging for RA outweighs the demand charge there)",
-                 loc="left", fontsize=10)
-    ax.legend(frameon=False, ncol=3, fontsize=8, loc="lower center"); style(ax)
     fig.suptitle(f"A year of dispatch at 2041 load ({a.year} weather x{g_last:.2f}, {mid:.2%}/yr growth)",
                  x=0.01, ha="left", fontsize=12)
-    fig.text(0.01, 0.93, "Blue = discharging, red = charging; dotted lines mark 4-9 PM. The battery discharges through every 4-9 PM window to "
+    fig.text(0.01, 0.945, "Blue = discharging, red = charging; dotted lines mark 4-9 PM. The battery discharges through every 4-9 PM window to "
              "hold its RA commitment and recharges overnight or midday when prices are low.", fontsize=8, color=INK2)
     fig.savefig(f"{a.out}/dispatch_year.png", dpi=150, bbox_inches="tight"); plt.close(fig)
+
+    # ------------------------------------------------------------ 2b. monthly peak import (B-20 demand charge)
+    dc = site.demand_charge_per_kw_month
+    mrows = []
+    fig, axs = plt.subplots(1, 2, figsize=(12, 4.9), sharey=True)
+    for ax, (s, lab) in zip(axs, ((g_first, f"2027 load (x{g_first:.2f})"), (g_last, f"2041 load (x{g_last:.2f})"))):
+        peaks = {}
+        for n in ["No BESS"] + names:
+            d = R[(a.year, s, n)][0]
+            dd = d.assign(month=pd.to_datetime(d.date).dt.to_period("M"))
+            peaks[n] = dd.groupby("month").day_peak_mw.max()
+            shed = dd.groupby("month").unserved_mwh.sum()
+            for mo, v in peaks[n].items():
+                mrows.append(dict(load=lab, load_x=s, battery=n, month=str(mo), peak_import_mw=v,
+                                  unserved_mwh=shed[mo]))
+        key = []
+        for n in ["No BESS"] + names:
+            pk = peaks[n]
+            x = pk.index.to_timestamp() + pd.Timedelta(days=14)
+            ax.plot(x, pk.values, "-o", ms=6, lw=2, color=col[n], mec="white", mew=1, zorder=3 if n != "No BESS" else 2)
+            if n == "No BESS":
+                key.append((col[n], "no battery"))
+            else:
+                sav = (peaks["No BESS"] - pk).sum() * 1000 * dc / 1e3
+                word = f"saves \\${sav:,.0f}k/yr" if sav >= 0 else f"adds \\${-sav:,.0f}k/yr"
+                key.append((col[n], f"{n}: {word} in demand charges vs no battery"))
+        ax.axhline(lim, color=INK, lw=1, ls="--")
+        ax.text(ax.get_xlim()[0], lim + .15, " 54 MW import limit", va="bottom", fontsize=8, color=INK)
+        nb_cap = peaks["No BESS"][peaks["No BESS"] >= lim - 1e-3]
+        if len(nb_cap):
+            ax.text(.99, .985, f"no battery: load above 54 MW is shed in {len(nb_cap)} months", transform=ax.transAxes,
+                    ha="right", va="top", fontsize=7.5, color=INK2)
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%b")); ax.xaxis.set_major_locator(mdates.MonthLocator())
+        ax.set_title(lab, loc="left", fontsize=10.5)
+        ax.legend([Line2D([], [], color=c, lw=2, marker="o", ms=6, mec="white") for c, _ in key], [t for _, t in key],
+                  frameon=True, framealpha=1, edgecolor=GRID, fontsize=7.5, loc="lower center")
+        style(ax)
+    axs[0].set_ylabel("monthly peak grid import (MW)")
+    lo = min(v for r_ in mrows for v in [r_["peak_import_mw"]])
+    axs[0].set_ylim(min(lo - 6, 36), lim + 1.5)
+    fig.suptitle(f"Monthly peak grid import: the highest 15-min draw each month sets the B-20 demand charge "
+                 f"(\\${dc:.2f}/kW-month)", x=.01, ha="left", fontsize=12)
+    fig.text(.01, .925, f"{a.year} weather and prices, load growing {mid:.2%}/yr; cost-minimizing dispatch with the RA commitment. "
+             "15 MW x 8h lowers the peak in almost every month.\n34 MW x 4h spends almost all its energy holding RA through "
+             "4-9 PM, so recharging it sets new peaks in some months and its demand-charge savings are small.",
+             fontsize=8, color=INK2, va="top")
+    fig.tight_layout(rect=(0, 0, 1, .86))
+    fig.savefig(f"{a.out}/monthly_peak.png", dpi=160); plt.close(fig)
+    pd.DataFrame(mrows).round(3).to_csv(f"{a.out}/monthly_peak.csv", index=False)
 
     # ------------------------------------------------------------ 3. the heat day
     scales = [(1.0, f"actual {hday.year} load"), (g_last, f"2041 load (x{g_last:.2f}, {mid:.2%}/yr)")]

@@ -169,35 +169,8 @@ def main():
     best = pd.DataFrame(best_rows)
 
     # ---------------------------------------------------------------- chart: NPV vs MW per rate
-    DUR_COL = {2.0: "#257de0", 4.0: "#f47230", 8.0: "#00b894"}
-    INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
-    fig, axs = plt.subplots(1, len(rates), figsize=(5.0 * len(rates), 4.3), sharey=True, squeeze=False)
-    for ax, r in zip(axs[0], rates):
-        txt = []
-        for h in hours:
-            col = DUR_COL.get(h, "#888888")
-            c = curves[(curves.rate == r) & (curves.hours == h)].sort_values("power_mw")
-            ax.plot(c.power_mw, c.npv, "-o", color=col, lw=2, ms=5, label=f"{h:g} h")
-            b = best[(best.rate == r) & (best.hours == h)].iloc[0]
-            ax.plot(b.best_mw, b.best_npv, marker="*", ms=15, color=col, mec="white", mew=1.2, zorder=6)
-            txt.append(f"{h:g} h: {b.best_mw:g} MW, {b.best_npv:+.1f} \\$M")
-        ax.text(.98, .03, "best (★, 1-MW check)\n" + "\n".join(txt), transform=ax.transAxes, ha="right", va="bottom",
-                fontsize=7.5, color=INK, linespacing=1.4, bbox=dict(boxstyle="round,pad=.4", fc="white", ec=GRID))
-        ax.axhline(0, color=INK, lw=.8); ax.grid(color=GRID, lw=.6); ax.set_axisbelow(True)
-        for sp in ("top", "right"):
-            ax.spines[sp].set_visible(False)
-        g = gpath[r]
-        ax.set_title(f"load growth {r:.2%}/yr (x{g[0]:.2f} in 2027 -> x{g[-1]:.2f} in 2041)", fontsize=9.5, color=INK)
-        ax.set_xlabel("battery power (MW)", color=INK)
-    axs[0][0].set_ylabel("lifetime NPV 2027-2041 (\\$M)", color=INK)
-    axs[0][0].legend(frameon=False, fontsize=8, loc="upper left")
-    fig.suptitle(f"Battery installed 2027, 15-yr NPV with load growing at EIA AEO rates ({a.year} prices and load shape)",
-                 fontsize=11, color=INK)
-    fig.text(.01, .01, "Growth compounds from the 2025 data year. PNNL fade/augmentation and O&M; capex \\$217/kWh + \\$335/kW "
-             "(NREL 2027); RA \\$38 Jul-Sep / \\$14 other; VOLL \\$15k/MWh; no ITC; 5 % discount, 2.5 % escalation.",
-             fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, .04, 1, .93))
-    fig.savefig(f"{a.out}/lifetime_npv.png", dpi=150); plt.close(fig)
+    import charts
+    charts.plot_lifetime_npv(curves, best, f"{a.out}/lifetime_npv.png", year=a.year)
 
     # ---------------------------------------------------------------- tornado
     bm = best[best.rate == mid].sort_values("best_npv", ascending=False).iloc[0]
@@ -251,35 +224,7 @@ def main():
     tor = tor.sort_values("span", ascending=True)
     tor.round(3).to_csv(f"{a.out}/tornado.csv", index=False)
 
-    fig, ax = plt.subplots(figsize=(9.5, 0.55 * len(tor) + 1.8))
-    y = np.arange(len(tor))
-    for yi, rw in zip(y, tor.itertuples(index=False)):
-        for v, lab, col in ((rw.npv_a, rw.low_label, "#257de0"), (rw.npv_b, rw.high_label, "#f47230")):
-            left, width = min(base, v), abs(v - base)
-            if width < 0.05:      # this side is the base case itself: no bar, no label
-                continue
-            ax.barh(yi, width, left=left, height=.6, color=col, edgecolor="white", lw=1.5)
-            right = v >= base
-            ax.text(v + (0.3 if right else -0.3), yi, f"{lab}: {v:+.1f}", va="center", ha="left" if right else "right",
-                    fontsize=7.5, color=INK)
-    ax.axvline(base, color=INK, lw=1)
-    ax.set_yticks(y); ax.set_yticklabels(tor.input, fontsize=8.5, color=INK)
-    ax.set_xlabel("lifetime NPV (\\$M)", color=INK)
-    lo_x, hi_x = min(tor.npv_a.min(), tor.npv_b.min(), base), max(tor.npv_a.max(), tor.npv_b.max(), base)
-    pad = (hi_x - lo_x) * 0.45 + 1
-    ax.set_xlim(lo_x - pad, hi_x + pad)
-    ax.grid(axis="x", color=GRID, lw=.6); ax.set_axisbelow(True)
-    for sp in ("top", "right", "left"):
-        ax.spines[sp].set_visible(False)
-    ax.set_title(f"What moves the NPV of {tb}?\nInstalled 2027, load +{mid:.2%}/yr, {a.year} prices: base {base:+.1f} \\$M",
-                 fontsize=10.5, color=INK)
-    from matplotlib.patches import Patch
-    ax.legend(handles=[Patch(color="#257de0", label="first value"), Patch(color="#f47230", label="second value")],
-              frameon=False, fontsize=8, loc="lower right")
-    fig.text(.01, .01, "One input changed at a time. RA bars revalue the base dispatch (tuned for \\$38/\\$14). "
-             "Price-year bars re-dispatch with that year's prices and load shape.", fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, .04, 1, 1))
-    fig.savefig(f"{a.out}/tornado.png", dpi=150); plt.close(fig)
+    charts.plot_tornado(tor, base, tb, mid, f"{a.out}/tornado.png", year=a.year)
 
     print("\nBest size per rate and duration (lifetime NPV, $M):")
     print(best[["rate", "hours", "lp_mw", "best_battery", "best_npv"]].round(2).to_string(index=False))
