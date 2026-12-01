@@ -63,8 +63,8 @@ python buildout.py --load "../261111 Electric Load Data Request.xlsx" --prices d
 It reuses the sweep's dispatch cache (`--cache results_sweep_2025/sweep_annual.csv`) and adds any missing size × growth
 runs. See *Phased build-out* below.
 
-The sizing charts (`sweep_npv.png`, `lifetime_npv.png`, `tornado.png`, `buildout_timeline.png`) are drawn by `charts.py`.
-`python charts.py` redraws all four from the saved CSVs in a few seconds, without re-running any LP.
+The sizing charts (`sweep_npv.png`, `lifetime_npv.png`, `tornado.png`, `buildout_timeline.png`, `buildout_fleet.png`) are drawn
+by `charts.py`. `python charts.py` redraws all five from the saved CSVs in a few seconds, without re-running any LP.
 
 To test without real data: `python make_placeholder_data.py data/placeholder_load.csv data/placeholder_prices.csv`
 (synthetic numbers, only shaped to match peak ≈ 52 MW and a Sept 6 2022 heat wave).
@@ -406,7 +406,8 @@ Searches every schedule of an initial battery in 2027 plus up to two later addit
 | Horizon | until the last block retires, so schedules with later additions run longer. `eav` (equivalent annual value = NPV × capital recovery factor over the horizon) compares schedules of different length |
 | Variants | 30 % ITC, NREL low / high / flat cost path, NREL all-in O&M without explicit augmentation |
 
-`buildout_timeline.png` shows the best schedule per duration as a timeline (one bar per battery, fleet MW by period),
+`buildout_fleet.png` shows installed MW by year for the best phased and best build-once schedule per duration, with the
+load path. `buildout_timeline.png` shows the best schedule per duration as a timeline (one bar per battery, fleet MW by period),
 with its NPV, equivalent annual value, the benefit and cost breakdown, and the best build-once alternative.
 
 Caveats: interpolating between growth levels smooths the sharp rise in unserved load near ×1.3; one price year stands

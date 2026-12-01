@@ -1,9 +1,10 @@
 """
 Charts for the sizing stage, drawn from saved CSVs (no LP runs).
 
-    python charts.py            # redraw all four from the committed results folders
+    python charts.py            # redraw all five from the committed results folders
 
   buildout_timeline.png  results_buildout_2025   best phased fleet per duration as a timeline, with NPV
+  buildout_fleet.png     results_buildout_2025   installed MW by year, best phased vs build-once (step chart)
   lifetime_npv.png       results_lifetime_2025   lifetime NPV vs MW at three EIA growth rates
   sweep_npv.png          results_sweep_2025      15-yr NPV vs MW at fixed load multipliers
   tornado.png            results_lifetime_2025   one-at-a-time sensitivity of the best battery's NPV
@@ -141,6 +142,40 @@ def plot_buildout_timeline(best: pd.DataFrame, sched: pd.DataFrame, out_png, sta
     fig.savefig(out_png, dpi=160); plt.close(fig)
 
 
+# ---------------------------------------------------------------- build-out: installed MW step chart (original view)
+def plot_buildout_fleet(best: pd.DataFrame, out_png, start=2027, ramp_end=2041, growth_end=1.3, year=2025):
+    """Installed MW by year for the best phased and best build-once schedule per duration, plus the load path."""
+    base_v = best.variant.iloc[0]
+    hours = sorted(best.hours.unique())
+    growth_at = lambda y: 1 + (growth_end - 1) * min(max((y - start) / (ramp_end - start), 0.0), 1.0)
+    fig, (ax, axg) = plt.subplots(2, 1, figsize=(9, 6.2), sharex=True, gridspec_kw=dict(height_ratios=[3, 1.2]))
+    last_ret = max(y for lbl in best.best_schedule for y, _ in _parse_schedule(lbl)) + LIFE
+    yrs = np.arange(start, last_ret + 1)
+    for h in hours:
+        col = DUR_COL.get(h, "#888888")
+        bb = best[(best.hours == h) & (best.variant == base_v)].iloc[0]
+        for sched_lbl, ls, npv_ in ((bb.best_schedule, "-", bb.best_npv), (bb.best_once, ":", bb.once_npv)):
+            sch = _parse_schedule(sched_lbl)
+            fl = [sum(P for k, P in sch if k <= y < k + LIFE) for y in yrs]
+            ax.step(yrs, fl, where="post", ls=ls, color=col, lw=2,
+                    label=f"{h:g} h {'best phased' if ls == '-' else 'best build-once'}: "
+                          f"{sched_lbl.split(' (')[0]}  (NPV {npv_:+.1f} \\$M)")
+    ax.set_ylabel("installed MW", color=INK)
+    ax.legend(fontsize=7.5, frameon=False, loc="upper left")
+    axg.plot(yrs, [growth_at(y) for y in yrs], color=INK2, lw=2)
+    axg.set_ylabel("load multiplier", color=INK)
+    for x in (ax, axg):
+        _style(x)
+    fig.suptitle(f"Battery build-out from {start}: installed MW by year ({year} prices, load x1.0 -> x{growth_end:g} by {ramp_end})",
+                 fontsize=10.5, color=INK)
+    fig.text(.01, .01, "Each tranche runs 15 yr at nameplate: oversize + 5-yr DC-block top-ups for linear fade (PNNL LFP, 40 % per 3,840 cycles); "
+             "O&M \\$4.59/kW-yr excl. augmentation (PNNL).\nCapex, O&M and top-ups on the NREL 2025 mid cost path. No ITC. "
+             "VOLL \\$15k/MWh; RA \\$38 Jul-Sep / \\$14 other. Cash flows until the last tranche retires.",
+             fontsize=7, color=INK2)
+    fig.tight_layout(rect=(0, .05, 1, .95))
+    fig.savefig(out_png, dpi=150); plt.close(fig)
+
+
 # ---------------------------------------------------------------- lifetime NPV vs MW
 def plot_lifetime_npv(curves: pd.DataFrame, best: pd.DataFrame, out_png, year=2025):
     rates = sorted(curves.rate.unique())
@@ -272,6 +307,7 @@ if __name__ == "__main__":
     bo = "results_buildout_2025"
     plot_buildout_timeline(pd.read_csv(f"{bo}/buildout_best.csv"), pd.read_csv(f"{bo}/buildout_schedules.csv"),
                            f"{bo}/buildout_timeline.png")
+    plot_buildout_fleet(pd.read_csv(f"{bo}/buildout_best.csv"), f"{bo}/buildout_fleet.png")
     lt = "results_lifetime_2025"
     curves, best = pd.read_csv(f"{lt}/lifetime_curves.csv"), pd.read_csv(f"{lt}/lifetime_best.csv")
     plot_lifetime_npv(curves, best, f"{lt}/lifetime_npv.png")

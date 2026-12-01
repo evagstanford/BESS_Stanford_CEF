@@ -209,6 +209,8 @@ best.round(3).to_csv(f"{a.out}/buildout_best.csv", index=False)
 import charts
 charts.plot_buildout_timeline(best, sched_tab, f"{a.out}/buildout_timeline.png", start=S, ramp_end=a.ramp_end,
                               growth_end=a.growth_end, year=a.year)
+charts.plot_buildout_fleet(best, f"{a.out}/buildout_fleet.png", start=S, ramp_end=a.ramp_end,
+                           growth_end=a.growth_end, year=a.year)
 
 pd.set_option("display.width", 250)
 print(best[["hours", "variant", "best_schedule", "best_npv", "best_horizon", "best_once", "once_npv",
