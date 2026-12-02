@@ -1,0 +1,11 @@
+,"Base case
+15 MW x 8h","Base case
+34 MW x 4h","Heat-wave stress
+15 MW x 8h","Heat-wave stress
+34 MW x 4h"
+15-yr bill saving,$27.8M,$30.0M,$31.5M,$32.7M
+15-yr avoided outage (VOLL),$6.2M,$6.2M,$32.7M,$32.7M
+15-yr total value,$33.9M,$36.2M,$64.2M,$65.4M
+NPV (incl. VOLL),$21.1M,$22.4M,$39.0M,$39.7M
+MWh shed over 15 yr: none -> battery,307 -> 0,307 -> 0,"1,664 -> 0","1,664 -> 0"
+Shed in one year at 2041 load (x1.22): none -> battery,90 MWh ($1.4M) -> 0,90 MWh ($1.4M) -> 0,330 MWh ($5.0M) -> 0,330 MWh ($5.0M) -> 0

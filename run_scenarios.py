@@ -97,7 +97,7 @@ for gscale in growth:
                  peakobj_max_window_mw=d.peak_window_mw.max(),
                  peakobj_mean_window_mw=d.peak_window_mw.mean(),
                  peakobj_p95_window_mw=d.peak_window_mw.quantile(.95),
-                 peakobj_emissions_served_kt=d.emissions_served_t.sum() / 1000)
+                 peakobj_emissions_served_kt=d.emissions_served_t.sum(min_count=1) / 1000)
         if nb is None:
             nb = r
         r["peakobj_max_reduction_mw"] = nb["peakobj_max_window_mw"] - r["peakobj_max_window_mw"]

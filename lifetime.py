@@ -49,6 +49,7 @@ ap.add_argument("--price-years", default="2022,2023,2024", help="other years for
 ap.add_argument("--workers", type=int, default=None, help="parallel full-model runs (default: cores-1, RAM-capped)")
 ap.add_argument("--lp-workers", type=int, default=None, help="parallel sizing LPs (default: RAM-capped, ~0.8 GB each)")
 ap.add_argument("--out", default="results_lifetime")
+ap.add_argument("--ra", default=None, help="avoided RA $/kW-month: \"Q3,other\" or one value; 0 = no RA (use a separate --out and --cache)")
 
 
 def main():
@@ -58,6 +59,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
 
     site, ec = m.Site(), m.Econ()
+    m.apply_ra(site, a.ra)
     rates = [float(r) for r in a.rates.split(",")]
     mid = rates[len(rates) // 2]
     hours = [float(h) for h in a.hours.split(",")]

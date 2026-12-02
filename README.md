@@ -400,6 +400,71 @@ runs (~1 min in parallel).
 `heatwave_compare.py` draws `results_finalists_2025/heatwave_compare_15x8.png` (and `.csv`): the 2022-09-06 heat wave,
 no battery vs 15 MW × 8h, at actual load and at ×1.3 (4 year-long 2022 runs, ~20 s). `--battery` and `--growth` change the comparison.
 
+**Bill comparison and CO₂** (`bill_co2.py`, output `results_bill_2025/`): the whole electricity bill per year
+2027–2041 with and without each finalist (energy + B-20 demand charge + battery cost − avoided RA credit; capex as a
+level 5 %, 15-yr loan payment; top-ups in their year), with 15-yr totals undiscounted and in present value
+(`bill_by_year.csv`, `bill_totals.csv`, `bill_by_year.png`). Every growth case in `--rates` (default 0 % plus the
+EIA 0.9 / 1.25 / 1.6 %/yr) is computed; `bill_growth.png` splits each case's 15-yr saving by component, and
+`voll.png` shows the no-battery outage cost at VOLL per year and the total value (bill saving + avoided outage cost;
+its PV equals the lifetime NPV). Avoided unserved load at VOLL is kept out of the bill (`outage_cost_voll_*`
+columns). The PV of the bill difference is checked against `lifetime_npv` without VOLL.
+
+*Weather years.* Each year in `--weather-years` (default 2023–2025, the base case) is a separate weather sample: that year's
+load shape with that year's LMPs, scaled by the same growth path from the 2025 baseline (annual load is within 3 %
+across these years, so they differ mainly in weather and prices). The main case is the average; charts show the
+min–max range, and `weather_years.png` shows each year. The CSVs carry a `weather_year` column (`avg` = average).
+2025 uses `results_sweep_2025/sweep_annual.csv`; other years are cached in `weather_<year>.csv`, seeded from
+`results_lifetime_2025/cache_<year>.csv`, with missing runs solved (needs `--load`, ~2 min).
+`--weather-years 2025` gives the single-year result. The spread is wide: shedding at ×1.25 load ranges from 6 MWh
+(2023) to 443 MWh (2022), and 2022 also had ~2× the 2025 average LMP.
+
+*Heat-wave stress case* (`heatwave_stress.py`, same `--load` and `--out`). 2022 is left out of the base case
+because it combines two separate shocks: the September 2022 heat wave and gas-crisis LMPs at about 2× 2025.
+Equal-weighting it would treat both as happening one year in four. The stress case keeps the weather and drops
+the price shock. It runs the 2022 load shape with each of the 2023, 2024 and 2025 LMP years, matched by calendar
+date and time, and averages the three. Because the prices are the base-case prices, the gap between base and
+stress is the weather. Caveat: the price spikes that came with the 2022 heat wave are dropped too.
+Outputs:
+- `stress_value.png`: base vs heat-wave 15-yr value per finalist (bill saving + avoided outage).
+- `shed_vs_load.png`: MWh shed per year vs load level, base vs heat wave.
+- `heatwave_dispatch.png`: the heat-wave days at 2041 load, with each finalist's dispatch and state of charge.
+- `stress_summary.csv/.png`: headline table.
+- `stress_totals.csv`: every growth case.
+- Caches: `heat_2022load_<P>prices.csv`.
+
+*Reliability* (`lole.py`, same `--load` and `--out`). Metrics at the 54 MW import limit for 2027–2041, with no
+battery and each finalist, for the base and heat-wave cases:
+- LOLE: days/yr with any load shed; planning standard 0.1 day/yr, i.e. 1 day in 10 years.
+- LOLH: hours/yr with any load shed.
+- EUE: expected unserved energy, MWh/yr.
+- LOLP: per day (LOLE/365) and per year (chance of at least one shed day).
+
+How shed is calculated:
+- No battery: shed = max(0, load × growth − 54 MW) on the model's days. This is checked against the No BESS runs
+  and matches exactly.
+- With a battery, the dispatch alone sheds nothing except 15 MW × 8h at ×1.3 load in heat-wave weather. Those runs
+  are re-solved to count hours.
+- Battery availability uses a forced outage rate f: LOLE = B + f(N − B). Here N is no-battery shed days and B is
+  days the battery itself sheds; LOLH and EUE work the same way.
+- f = 5.4% is the CPUC SERVM battery-storage EFOR for the RA 2024 study year ([CPUC Workshop 9 outage-rate slides,
+  Jan 2022](https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/energy-division/documents/resource-adequacy-homepage/workshop-9-ed_outage-rate-slides-1-17-2022.pdf),
+  p. 4, from NERC GADS).
+- The band is 2.1% (failure to start only: 1 − 97.9% startup probability, same table) to 10.8% (2× base; an
+  assumption, not sourced).
+
+Caveats:
+- Days are treated as independent, so the annual LOLP is optimistic for multi-day outages.
+- The model spreads shed load as a constant low level (`smooth_shed`), which raises LOLH relative to EUE.
+- Feeder outages are not modelled.
+
+Outputs: `lole.png` (LOLE by year at `--rate`), `lole_summary.csv/.png` (2041, every growth case), `lole_by_year.csv`,
+`lole_battery_shed.csv` (cache).
+
+*CO₂* = Σ charge × MOER − Σ discharge × MOER per 15 min (`co2_by_year.csv`, `co2_totals.csv`, `co2_by_year.png`),
+for every weather year with a `data/moer_<year>_pge.csv`, averaged. It needs `--load` and solves 15 year-long runs per
+year with MOER loaded (cached in `co2_annual_<year>.csv`). Without MOER files only the bill is written.
+`--moer-decline 0.03` scales MOER down 3 %/yr after 2025, for a cleaner-grid scenario.
+
 The EIA rate is national (all sectors), applied to Stanford's whole load shape. A large single project such as a
 data center would add a flat step instead and is not modelled.
 

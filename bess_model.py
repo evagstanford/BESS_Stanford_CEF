@@ -225,6 +225,18 @@ def load_prices(path: str, index: pd.DatetimeIndex, co2_path: str = None) -> pd.
     return p[["lmp", "co2"]]
 
 
+def apply_ra(site: Site, spec) -> Site:
+    """Set the avoided-RA price from a CLI string: "Q3,other" ($/kW-month) or one value for all months.
+    A zero price also turns off the RA commitment, so the dispatch ignores RA entirely.
+    None leaves the defaults. Use a separate run cache per RA setting (cache rows are keyed by size only)."""
+    if spec is None or str(spec).strip() == "":
+        return site
+    v = [float(x) for x in str(spec).split(",")]
+    site.ra_q3_per_kw_month, site.ra_other_per_kw_month = (v[0], v[0]) if len(v) == 1 else (v[0], v[1])
+    site.ra_commit = site.ra_q3_per_kw_month > 0 or site.ra_other_per_kw_month > 0
+    return site
+
+
 def ra_commit_mw(bat: "Battery", site: Site) -> float:
     """MW the battery can hold for the whole 4-9 PM window (5 h) from a full usable charge.
     4-h battery: 0.90 x 4 h x sqrt(0.85) / 5 h = 0.66 x nameplate; 8-h battery: nameplate."""
@@ -562,8 +574,13 @@ def annual_summary_row(d: pd.DataFrame, b: Battery, site: Site, growth: float) -
         days_with_shed=int((d.unserved_mwh > 1e-6).sum()),
         hours_load_over_limit=d.hours_over_limit_nobess.sum(),
         cycles=d.discharged_mwh.sum() / max(b.energy_mwh, 1e-9) if b.power_mw else 0,
-        emissions_kt=d.emissions_t.sum() / 1000,
-        emissions_served_kt=d.emissions_served_t.sum() / 1000,     # unserved load counted at MOER
+        # min_count=1: blank (NaN) when no MOER file was loaded, not a misleading 0
+        emissions_kt=d.emissions_t.sum(min_count=1) / 1000,
+        emissions_served_kt=d.emissions_served_t.sum(min_count=1) / 1000,     # unserved load counted at MOER
+        charged_mwh=d.charged_mwh.sum(),
+        discharged_mwh=d.discharged_mwh.sum(),
+        charge_co2_t=d.charge_co2_t.sum(min_count=1),          # sum of charge x MOER
+        discharge_co2_t=d.discharge_co2_t.sum(min_count=1),    # sum of discharge x MOER
         moer_charging=d.charge_co2_t.sum() * 1000 / max(d.charged_mwh.sum(), 1e-9) if b.power_mw else np.nan,
         moer_discharging=d.discharge_co2_t.sum() * 1000 / max(d.discharged_mwh.sum(), 1e-9) if b.power_mw else np.nan,
     )
