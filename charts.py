@@ -8,6 +8,7 @@ Charts for the sizing stage, drawn from saved CSVs (no LP runs).
   lifetime_npv.png       results_lifetime_2025   lifetime NPV vs MW at three EIA growth rates
   sweep_npv.png          results_sweep_2025      15-yr NPV vs MW at fixed load multipliers
   tornado.png            results_lifetime_2025   one-at-a-time sensitivity of the best battery's NPV
+  timeline_15x8.png      results_finalists_2025  simplified 2027-2041 timeline of 15 MW x 8h (milestones, savings, NPV)
 
 buildout.py, lifetime.py and size_sweep.py call the same functions, so a re-run gives the same charts.
 """
@@ -176,6 +177,89 @@ def plot_buildout_fleet(best: pd.DataFrame, out_png, start=2027, ramp_end=2041, 
     fig.savefig(out_png, dpi=150); plt.close(fig)
 
 
+# ---------------------------------------------------------------- simplified life timeline for one battery
+def plot_battery_timeline(sby: pd.DataFrame, life_best: pd.DataFrame, tornado: pd.DataFrame, bo_best: pd.DataFrame,
+                          out_png, battery="15 MW x 8h", rate=0.0125):
+    """Milestones of one battery's life (install, top-ups, payback, end of life) with savings and NPV.
+    sby: results_finalists_2025/savings_by_year.csv; life_best: lifetime_best.csv; tornado: tornado.csv;
+    bo_best: buildout_best.csv (for the follow-on battery). Type sizes match heatwave_compare_15x8.png."""
+    P, h = float(battery.split(" MW")[0]), float(battery.split("x ")[1].rstrip("h"))
+    y = sby[sby.battery == battery].sort_values("year").copy()
+    y["gross"] = y[["energy", "demand", "ra", "reliability"]].sum(axis=1)
+    op = y[y.capex == 0]
+    start, end = int(op.year.min()), int(op.year.max())
+    capex = -y.capex.sum() / 1e6
+    tops = [(int(r.year), -r.augmentation / 1e6) for r in op.itertuples() if r.augmentation < -1]
+    cum = y.net.cumsum()
+    payback = int(y.year[cum >= 0].iloc[0]) if (cum >= 0).any() else None
+    lb = life_best[(life_best.rate.round(4) == round(rate, 4)) & (life_best.best_battery == battery)]
+    npv = float(lb.best_npv.iloc[0]) if len(lb) else None
+    g0, g1 = (float(lb.load_2027.iloc[0]), float(lb.load_2041.iloc[0])) if len(lb) else (None, None)
+    itc = tornado[tornado.input.str.startswith("ITC")]
+    npv_itc = float(itc.npv_b.iloc[0]) if len(itc) else None
+    nxt = None
+    b8 = bo_best[(bo_best.hours == h) & bo_best.variant.str.startswith("base")]
+    if len(b8):
+        later = [(yy, PP) for yy, PP in _parse_schedule(b8.best_schedule.iloc[0]) if yy > start]
+        if later:
+            nxt = later[-1]
+    nm = battery.replace(" x ", " × ")
+    TOP = "#ee7fac"
+    col = DUR_COL.get(h, "#00b894")
+
+    with plt.rc_context({"font.size": 13}):
+        fig, ax = plt.subplots(figsize=(11, 4.25))
+        ax.set_xlim(start - .4, end + 1.4); ax.set_ylim(.215, .825); ax.axis("off")
+        # life bar
+        bar_y, bar_h = .50, .11
+        ax.add_patch(plt.Rectangle((start, bar_y - bar_h / 2), end + 1 - start, bar_h, fc=col, ec="none", alpha=.22))
+        ax.text((start + end + 1) / 2, bar_y, f"{nm}  ·  {P * h:g} MWh  ·  Operating {start}–{end}",
+                ha="center", va="center", fontsize=14.5, fontweight="bold", color=INK)
+        for yr in range(start, end + 2):
+            ax.plot([yr, yr], [bar_y - bar_h / 2, bar_y - bar_h / 2 - .025], color=INK2, lw=1)
+            if (yr - start) % 2 == 0 and yr <= end:
+                ax.text(yr, bar_y - bar_h / 2 - .035, str(yr), ha="center", va="top", fontsize=12, color=INK2)
+        # milestones, all on one row: (x, year, event, detail, marker color)
+        ms = [(start, start, "Install", f"Capex \\${capex:.1f}M", INK)]
+        for i, (yr, amt) in enumerate(tops):
+            ms.append((yr, yr, f"Top-Up {i + 1}", f"\\${amt:.1f}M Modules", TOP))
+        if payback:
+            ms.append((payback + .5, payback, "Pays Back", "Breakeven", col))
+        end_detail = "End of Life"
+        if nxt:
+            end_detail = f"Next: ~{nxt[1]:g} MW × {h:g}h\nif Load Grows"
+        ms.append((end + 1, end, "Retire", end_detail, INK))
+        y_year, y_event, y_det = .815, .765, .72
+        for x, yr, ev, det, c in sorted(ms, key=lambda t: t[0]):
+            n_det = det.count("\\n") + 1
+            ax.plot([x, x], [bar_y + bar_h / 2, y_det - .046 * n_det - .012], color=c, lw=1.6)
+            ax.plot(x, bar_y + bar_h / 2, marker="D", ms=11, color=c, mec="white", mew=1.5, zorder=5)
+            ha = "left" if x <= start else ("right" if x >= end + 1 else "center")
+            ax.text(x, y_year, str(yr), ha=ha, va="top", fontsize=17, fontweight="bold", color=INK)
+            ax.text(x, y_event, ev, ha=ha, va="top", fontsize=14.5, fontweight="bold", color=INK)
+            ax.text(x, y_det, det, ha=ha, va="top", fontsize=13, color=INK, linespacing=1.15)
+        # savings and load under the bar
+        s0, s1 = op.gross.iloc[0] / 1e6, op.gross.iloc[-1] / 1e6
+        ay = .305
+        ax.annotate("", xy=(end + 1, ay), xytext=(start, ay),
+                    arrowprops=dict(arrowstyle="-|>", color=col, lw=3, mutation_scale=22))
+        ax.text(start, ay + .018, f"Savings \\${s0:.1f}M/yr", ha="left", va="bottom", fontsize=15, fontweight="bold",
+                color=INK)
+        ax.text(end + 1, ay + .018, f"\\${s1:.1f}M/yr", ha="right", va="bottom", fontsize=15, fontweight="bold",
+                color=INK)
+        if g0:
+            ax.text((start + end + 1) / 2, ay + .018, f"Campus Load ×{g0:.2f} → ×{g1:.2f} ({rate:.2%}/yr)",
+                    ha="center", va="bottom", fontsize=13, color=INK2)
+        if npv is not None:
+            txt = f"Lifetime NPV \\${npv:.1f}M"
+            if npv_itc is not None:
+                txt += f"  ·  \\${npv_itc:.1f}M with 30% ITC"
+            ax.text(start, ay - .02, txt, ha="left", va="top", fontsize=16, fontweight="bold", color=INK)
+        fig.suptitle(f"{nm} Battery: Timeline {start}–{end}", x=.012, ha="left", fontsize=18, y=.975)
+        fig.subplots_adjust(left=.02, right=.98, top=.885, bottom=.01)
+        fig.savefig(out_png, dpi=170); plt.close(fig)
+
+
 # ---------------------------------------------------------------- lifetime NPV vs MW
 def plot_lifetime_npv(curves: pd.DataFrame, best: pd.DataFrame, out_png, year=2025):
     """Lifetime NPV vs MW, one panel per load-growth rate, stacked vertically.
@@ -329,4 +413,7 @@ if __name__ == "__main__":
     plot_tornado(pd.read_csv(f"{lt}/tornado.csv"), bm.best_npv, bm.best_battery, mid, f"{lt}/tornado.png")
     sw = "results_sweep_2025"
     plot_sweep_npv(pd.read_csv(f"{sw}/sweep_npv.csv"), npv_report.RA_BASE, f"{sw}/sweep_npv.png")
+    fi = "results_finalists_2025"
+    plot_battery_timeline(pd.read_csv(f"{fi}/savings_by_year.csv"), best, pd.read_csv(f"{lt}/tornado.csv"),
+                          pd.read_csv(f"{bo}/buildout_best.csv"), f"{fi}/timeline_15x8.png")
     print("charts redrawn")

@@ -238,9 +238,9 @@ def main():
         axs[0].set_ylabel("Monthly Peak Grid Import (MW)", fontsize=15)
         lo = min(r_["peak_import_mw"] for r_ in mrows)
         axs[0].set_ylim(min(lo - 12, 30), lim + 2.6)
-        handles = [Line2D([], [], color=col[n], lw=2.6, marker="o", ms=8, mec="white", label=pretty(n))
-                   for n in ["No BESS"] + names]
-        handles.append(Line2D([], [], color=INK, lw=1.2, ls="--", label=f"{lim:.0f} MW Import Limit"))
+        # batteries are named in each panel's savings box and the limit is labelled on the line,
+        # so the main key only needs the no-battery baseline
+        handles = [Line2D([], [], color=col["No BESS"], lw=2.6, marker="o", ms=8, mec="white", label="No Battery")]
         fig.legend(handles=handles, loc="upper right", ncol=len(handles), frameon=True, fancybox=False, edgecolor=INK2,
                    framealpha=1, fontsize=13.5, bbox_to_anchor=(.985, .9), borderpad=.7, borderaxespad=0,
                    columnspacing=1.6)
