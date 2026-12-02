@@ -9,7 +9,8 @@ Charts for the finalist batteries (default 15 MW x 8h and 34 MW x 4h, from lifet
                             2041 load, with each battery's annual demand-charge savings
   3. heatday.png            the extreme heat day (default 2022-09-06) at actual load and at 2041
                             load: load, grid import, battery, unserved load; that day's savings
-  4. savings_by_year.png    nominal savings per year by stream, capex, top-ups and payback year
+  4. savings_by_year.png    nominal savings per year by stream, top-ups and payback year for one battery
+                            (--savings-battery, default 15 MW x 8h); savings_by_year.csv has both finalists
 
 usage:
   python finalists.py --load "../261111 Electric Load Data Request.xlsx" --out results_finalists_2025
@@ -41,15 +42,16 @@ ap.add_argument("--rates", default="0.009,0.0125,0.016")
 ap.add_argument("--levels", default="1.0,1.1,1.2,1.25,1.3")
 ap.add_argument("--cache", default="results_sweep_2025/sweep_annual.csv")
 ap.add_argument("--workers", type=int, default=None)
+ap.add_argument("--savings-battery", default="15 MW x 8h", help="battery drawn in savings_by_year.png (CSV has all)")
 ap.add_argument("--out", default="results_finalists_2025")
 
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
 BAT_COL = ["#00b894", "#6a4ce2", "#f2a600"]          # finalists (categorical slots 3, 7, 4)
 NB_COL = "#8c8c8c"
 DIS, CHG, SHED = "#257de0", "#ec4647", "#f2a600"      # discharge, charge, unserved
-STREAMS = [("energy", "energy (LMP)", "#257de0"), ("demand", "B-20 demand charge", "#6a4ce2"),
-           ("ra", "avoided RA", "#00b894"), ("reliability", "avoided unserved load (at VOLL, not a bill saving)", "#f2a600"),
-           ("om", "O&M", "#f47230"), ("augmentation", "augmentation top-ups", "#ee7fac")]
+STREAMS = [("energy", "Energy (LMP)", "#257de0"), ("demand", "B-20 Demand Charge", "#6a4ce2"),
+           ("ra", "Avoided RA", "#00b894"), ("reliability", "Avoided Unserved Load (VOLL)", "#f2a600"),
+           ("om", "O&M", "#f47230"), ("augmentation", "Augmentation Top-Ups", "#ee7fac")]
 plt.rcParams.update({"font.size": 9, "axes.edgecolor": INK2, "axes.labelcolor": INK,
                      "xtick.color": INK2, "ytick.color": INK2, "axes.titlecolor": INK})
 
@@ -190,52 +192,62 @@ def main():
     fig.savefig(f"{a.out}/dispatch_year.png", dpi=150, bbox_inches="tight"); plt.close(fig)
 
     # ------------------------------------------------------------ 2b. monthly peak import (B-20 demand charge)
+    # type sizes and boxed keys match results_finalists_2025/heatwave_compare_15x8.png
     dc = site.demand_charge_per_kw_month
     mrows = []
-    fig, axs = plt.subplots(1, 2, figsize=(12, 4.9), sharey=True)
-    for ax, (s, lab) in zip(axs, ((g_first, f"2027 load (x{g_first:.2f})"), (g_last, f"2041 load (x{g_last:.2f})"))):
-        peaks = {}
-        for n in ["No BESS"] + names:
-            d = R[(a.year, s, n)][0]
-            dd = d.assign(month=pd.to_datetime(d.date).dt.to_period("M"))
-            peaks[n] = dd.groupby("month").day_peak_mw.max()
-            shed = dd.groupby("month").unserved_mwh.sum()
-            for mo, v in peaks[n].items():
-                mrows.append(dict(load=lab, load_x=s, battery=n, month=str(mo), peak_import_mw=v,
-                                  unserved_mwh=shed[mo]))
-        key = []
-        for n in ["No BESS"] + names:
-            pk = peaks[n]
-            x = pk.index.to_timestamp() + pd.Timedelta(days=14)
-            ax.plot(x, pk.values, "-o", ms=6, lw=2, color=col[n], mec="white", mew=1, zorder=3 if n != "No BESS" else 2)
-            if n == "No BESS":
-                key.append((col[n], "no battery"))
-            else:
-                sav = (peaks["No BESS"] - pk).sum() * 1000 * dc / 1e3
-                word = f"saves \\${sav:,.0f}k/yr" if sav >= 0 else f"adds \\${-sav:,.0f}k/yr"
-                key.append((col[n], f"{n}: {word} in demand charges vs no battery"))
-        ax.axhline(lim, color=INK, lw=1, ls="--")
-        ax.text(ax.get_xlim()[0], lim + .15, " 54 MW import limit", va="bottom", fontsize=8, color=INK)
-        nb_cap = peaks["No BESS"][peaks["No BESS"] >= lim - 1e-3]
-        if len(nb_cap):
-            ax.text(.99, .985, f"no battery: load above 54 MW is shed in {len(nb_cap)} months", transform=ax.transAxes,
-                    ha="right", va="top", fontsize=7.5, color=INK2)
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%b")); ax.xaxis.set_major_locator(mdates.MonthLocator())
-        ax.set_title(lab, loc="left", fontsize=10.5)
-        ax.legend([Line2D([], [], color=c, lw=2, marker="o", ms=6, mec="white") for c, _ in key], [t for _, t in key],
-                  frameon=True, framealpha=1, edgecolor=GRID, fontsize=7.5, loc="lower center")
-        style(ax)
-    axs[0].set_ylabel("monthly peak grid import (MW)")
-    lo = min(v for r_ in mrows for v in [r_["peak_import_mw"]])
-    axs[0].set_ylim(min(lo - 6, 36), lim + 1.5)
-    fig.suptitle(f"Monthly peak grid import: the highest 15-min draw each month sets the B-20 demand charge "
-                 f"(\\${dc:.2f}/kW-month)", x=.01, ha="left", fontsize=12)
-    fig.text(.01, .925, f"{a.year} weather and prices, load growing {mid:.2%}/yr; cost-minimizing dispatch with the RA commitment. "
-             "15 MW x 8h lowers the peak in almost every month.\n34 MW x 4h spends almost all its energy holding RA through "
-             "4-9 PM, so recharging it sets new peaks in some months and its demand-charge savings are small.",
-             fontsize=8, color=INK2, va="top")
-    fig.tight_layout(rect=(0, 0, 1, .86))
-    fig.savefig(f"{a.out}/monthly_peak.png", dpi=160); plt.close(fig)
+    pretty = lambda n: "No Battery" if n == "No BESS" else n.replace(" x ", " × ")
+    with plt.rc_context({"font.size": 13}):
+        fig, axs = plt.subplots(1, 2, figsize=(15, 7.4), sharey=True)
+        for ax, (s, lab) in zip(axs, ((g_first, f"2027 Load (×{g_first:.2f})"), (g_last, f"2041 Load (×{g_last:.2f})"))):
+            peaks = {}
+            for n in ["No BESS"] + names:
+                d = R[(a.year, s, n)][0]
+                dd = d.assign(month=pd.to_datetime(d.date).dt.to_period("M"))
+                peaks[n] = dd.groupby("month").day_peak_mw.max()
+                shed = dd.groupby("month").unserved_mwh.sum()
+                for mo, v in peaks[n].items():
+                    mrows.append(dict(load=lab, load_x=s, battery=n, month=str(mo), peak_import_mw=v,
+                                      unserved_mwh=shed[mo]))
+            sav_lines = []
+            for n in ["No BESS"] + names:
+                pk = peaks[n]
+                x = pk.index.to_timestamp() + pd.Timedelta(days=14)
+                ax.plot(x, pk.values, "-o", ms=8, lw=2.6, color=col[n], mec="white", mew=1.2,
+                        zorder=3 if n != "No BESS" else 2)
+                if n != "No BESS":
+                    sav = (peaks["No BESS"] - pk).sum() * 1000 * dc / 1e3
+                    sign = "+" if sav >= 0 else "−"
+                    sav_lines.append((col[n], f"{pretty(n)}: {sign}\\${abs(sav):,.0f}k/yr"))
+            ax.axhline(lim, color=INK, lw=1.2, ls="--")
+            ax.text(.015, lim + .55, "54 MW Import Limit", transform=ax.get_yaxis_transform(), va="bottom",
+                    fontsize=12.5, color=INK)
+            nb_cap = peaks["No BESS"][peaks["No BESS"] >= lim - 1e-3]
+            if len(nb_cap):
+                ax.text(.985, lim + .55, f"No Battery: Load Shed in {len(nb_cap)} Months",
+                        transform=ax.get_yaxis_transform(), ha="right", va="bottom", fontsize=12.5, color=INK2)
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%b")); ax.xaxis.set_major_locator(mdates.MonthLocator())
+            ax.tick_params(labelsize=14, colors=INK)
+            ax.set_title(lab, fontsize=16, fontweight="bold", color=INK, pad=10)
+            # savings box: the yearly demand-charge saving of each battery, large and bold
+            lg = ax.legend([Line2D([], [], color=c, lw=3, marker="o", ms=9, mec="white") for c, _ in sav_lines],
+                           [t for _, t in sav_lines], loc="lower right", fontsize=15, prop=dict(weight="bold", size=15),
+                           title="Demand-Charge Savings vs No Battery", title_fontsize=13, frameon=True, fancybox=False,
+                           edgecolor=INK2, framealpha=1, borderpad=.7, handlelength=1.8)
+            lg._legend_box.align = "left"
+            style(ax)
+        axs[0].set_ylabel("Monthly Peak Grid Import (MW)", fontsize=15)
+        lo = min(r_["peak_import_mw"] for r_ in mrows)
+        axs[0].set_ylim(min(lo - 12, 30), lim + 2.6)
+        handles = [Line2D([], [], color=col[n], lw=2.6, marker="o", ms=8, mec="white", label=pretty(n))
+                   for n in ["No BESS"] + names]
+        handles.append(Line2D([], [], color=INK, lw=1.2, ls="--", label=f"{lim:.0f} MW Import Limit"))
+        fig.legend(handles=handles, loc="upper right", ncol=len(handles), frameon=True, fancybox=False, edgecolor=INK2,
+                   framealpha=1, fontsize=13.5, bbox_to_anchor=(.985, .9), borderpad=.7, borderaxespad=0,
+                   columnspacing=1.6)
+        fig.suptitle(f"Monthly Peak Grid Import Sets the B-20 Demand Charge (\\${dc:.2f}/kW-Month)",
+                     x=.012, ha="left", fontsize=18, y=.985)
+        fig.subplots_adjust(left=.065, right=.985, top=.76, bottom=.08, wspace=.06)
+        fig.savefig(f"{a.out}/monthly_peak.png", dpi=160); plt.close(fig)
     pd.DataFrame(mrows).round(3).to_csv(f"{a.out}/monthly_peak.csv", index=False)
 
     # ------------------------------------------------------------ 3. the heat day
@@ -302,35 +314,50 @@ def main():
     print(hs.round(1).to_string(index=False))
 
     # ------------------------------------------------------------ 4. savings by year
-    fig, axs = plt.subplots(1, len(names), figsize=(6.2 * len(names), 4.8), sharey=True)
-    axs = np.atleast_1d(axs)
-    out = []
-    for ax, b in zip(axs, bats):
+    out, lives = [], {}
+    for b in bats:
         rb = cache[cache.battery == b.name].drop_duplicates("growth")
         life = m.lifetime_npv(rb, b, gp[mid], site, ec, by_year=True)
         y = life["by_year"]; y["battery"] = b.name; out.append(y)
-        op = y[y.year >= ec.start_year]
+        lives[b.name] = (life, y)
+    pd.concat(out).round(0).to_csv(f"{a.out}/savings_by_year.csv", index=False)
+
+    chart_bat = a.savings_battery if a.savings_battery in lives else names[0]
+    life, y = lives[chart_bat]
+    op = y[y.year >= ec.start_year]
+    cum = y.net.cumsum()
+    pb = y.year[cum >= 0]
+    payback = f"Pays Back in {int(pb.iloc[0])}" if len(pb) else "No Payback in 15 Years"
+    with plt.rc_context({"font.size": 13}):
+        fig, ax = plt.subplots(figsize=(13, 7.6))
         up = np.zeros(len(op)); dn = np.zeros(len(op))
         for k, lab, c in STREAMS:
             v = op[k].values / 1e6
-            ax.bar(op.year, np.clip(v, 0, None), bottom=up, color=c, edgecolor="white", lw=1, width=.8, label=lab)
-            ax.bar(op.year, np.clip(v, None, 0), bottom=dn, color=c, edgecolor="white", lw=1, width=.8)
+            ax.bar(op.year, np.clip(v, 0, None), bottom=up, color=c, edgecolor="white", lw=1.2, width=.78, label=lab)
+            ax.bar(op.year, np.clip(v, None, 0), bottom=dn, color=c, edgecolor="white", lw=1.2, width=.78)
             up += np.clip(v, 0, None); dn += np.clip(v, None, 0)
-        cum = y.net.cumsum()
-        pb = y.year[cum >= 0]
-        payback = f"pays back in {int(pb.iloc[0])}" if len(pb) else "no payback in 15 yr"
-        ax.axhline(0, color=INK, lw=.8); style(ax); ax.grid(axis="x", visible=False)
-        ax.set_title(f"{b.name}: capex ${-y.capex.sum() / 1e6:.1f}M in 2027, {payback} (nominal)\n"
-                     f"lifetime NPV ${life['npv']:.1f}M", loc="left", fontsize=9.5)
+        for x_, u, d_ in zip(op.year, up, dn):      # yearly totals, bold
+            ax.text(x_, u + .12, f"\\${u:.1f}M", ha="center", va="bottom", fontsize=12.5, fontweight="bold", color=INK)
+            if d_ < -1:                               # top-up years
+                ax.text(x_, d_ - .12, f"−\\${-d_:.1f}M", ha="center", va="top", fontsize=12.5, fontweight="bold",
+                        color=INK)
+        ax.axhline(0, color=INK, lw=1); style(ax); ax.grid(axis="x", visible=False)
+        ax.set_ylim(dn.min() - 1.0, up.max() + 1.0)
         ax.set_xticks(op.year[::2])
-    axs[0].set_ylabel("savings per year, nominal \\$M")
-    h, l = axs[0].get_legend_handles_labels()
-    fig.legend(h[:len(STREAMS)], l[:len(STREAMS)], loc="upper center", ncol=6, frameon=False, fontsize=8, bbox_to_anchor=(0.5, 0.925))
-    fig.suptitle(f"What Stanford saves each year, {mid:.2%}/yr load growth ({a.year} prices, escalated {ec.inflation:.1%}/yr)",
-                 x=0.01, ha="left", fontsize=12)
-    fig.tight_layout(rect=(0, 0, 1, 0.86))
-    fig.savefig(f"{a.out}/savings_by_year.png", dpi=160); plt.close(fig)
-    pd.concat(out).round(0).to_csv(f"{a.out}/savings_by_year.csv", index=False)
+        ax.tick_params(labelsize=14, colors=INK)
+        ax.set_ylabel("Savings per Year (Nominal \\$M)", fontsize=15)
+        ax.set_title(f"Capex \\${-y.capex.sum() / 1e6:.1f}M in {ec.start_year}   ·   {payback}   ·   "
+                     f"Lifetime NPV \\${life['npv']:.1f}M", loc="left", fontsize=15.5, fontweight="bold", color=INK, pad=12)
+        h, l = ax.get_legend_handles_labels()
+        fig.legend(h[:len(STREAMS)], l[:len(STREAMS)], loc="upper right", ncol=3, frameon=True, fancybox=False,
+                   edgecolor=INK2, framealpha=1, fontsize=13.5, bbox_to_anchor=(.985, .875), borderpad=.7,
+                   borderaxespad=0, columnspacing=1.6)
+        fig.suptitle(f"What Stanford Saves Each Year with {chart_bat.replace(' x ', ' × ')}",
+                     x=.012, ha="left", fontsize=18, y=.985)
+        fig.text(.012, .925, f"{mid:.2%}/yr Load Growth · {a.year} Prices Escalated {ec.inflation:.1%}/yr",
+                 ha="left", va="top", fontsize=14, color=INK2)
+        fig.subplots_adjust(left=.075, right=.985, top=.685, bottom=.075)
+        fig.savefig(f"{a.out}/savings_by_year.png", dpi=160); plt.close(fig)
     print("done ->", a.out)
 
 

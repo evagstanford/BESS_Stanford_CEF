@@ -178,40 +178,53 @@ def plot_buildout_fleet(best: pd.DataFrame, out_png, start=2027, ramp_end=2041, 
 
 # ---------------------------------------------------------------- lifetime NPV vs MW
 def plot_lifetime_npv(curves: pd.DataFrame, best: pd.DataFrame, out_png, year=2025):
+    """Lifetime NPV vs MW, one panel per load-growth rate, stacked vertically.
+    Type sizes and boxed key match results_finalists_2025/heatwave_compare_15x8.png."""
     rates = sorted(curves.rate.unique())
     hours = sorted(curves.hours.unique())
-    fig, axs = plt.subplots(1, len(rates), figsize=(5.0 * len(rates), 4.9), sharey=True, squeeze=False)
-    for ax, r in zip(axs[0], rates):
-        entries = []
-        for h in hours:
-            col = DUR_COL.get(h, "#888888")
-            c = curves[(curves.rate == r) & (curves.hours == h)].sort_values("power_mw")
-            ax.plot(c.power_mw, c.npv, "-o", color=col, lw=2, ms=5)
-            bb = best[(best.rate == r) & (best.hours == h)].iloc[0]
-            ax.plot(bb.best_mw, bb.best_npv, marker="*", ms=16, color=col, mec="white", mew=1.2, zorder=6)
-            entries.append((h, f"{h:g} h: {bb.best_mw:g} MW, {bb.best_npv:+.1f} \\$M"))
-        _best_legend(ax, entries, "lower left", "best size (★)")
-        ax.axhline(0, color=INK, lw=.8)
-        _style(ax)
-        bb = best[best.rate == r].iloc[0]
-        ax.set_title(f"load growth {r:.2%}/yr  (x{bb.load_2027:.2f} in 2027 -> x{bb.load_2041:.2f} in 2041)",
-                     fontsize=9.5, color=INK)
-        ax.set_xlabel("battery power (MW)", color=INK)
-    axs[0][0].set_ylabel("lifetime NPV 2027-2041 (\\$M)", color=INK)
-    handles = [Line2D([], [], color=DUR_COL[h], lw=2, marker="o", ms=5, label=f"{h:g}-hour battery") for h in hours]
-    handles.append(Line2D([], [], ls="", marker="*", ms=12, color=INK2, mec="white", label="best size per duration"))
-    fig.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False, fontsize=8.5,
-               bbox_to_anchor=(.5, .905))
-    fig.suptitle(f"Which battery size pays most over its life?  One battery installed 2027, run to 2041, "
-                 f"load growing at EIA AEO rates ({year} prices and load shape)", fontsize=11, color=INK, y=.985)
-    fig.text(.5, .935, "Each dot is one size run through the full model. Moving right adds MW: NPV rises while extra MW earn more "
-             "(mostly avoided RA) than they cost, then falls. The star is the peak, checked at 1-MW steps.",
-             ha="center", fontsize=8, color=INK2)
-    fig.text(.01, .01, "Growth compounds from the 2025 data year. PNNL fade/augmentation and O&M; capex \\$217/kWh + \\$335/kW "
-             "(NREL 2027); RA \\$38 Jul-Sep / \\$14 other; VOLL \\$15k/MWh; no ITC; 5 % discount, 2.5 % escalation.",
-             fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, .03, 1, .86))
-    fig.savefig(out_png, dpi=150); plt.close(fig)
+    with plt.rc_context({"font.size": 13}):
+        fig, axs = plt.subplots(len(rates), 1, figsize=(7.2, 3.9 * len(rates) + 2.8), sharex=True, sharey=True,
+                                squeeze=False)
+        for ax, r in zip(axs[:, 0], rates):
+            entries = []
+            for h in hours:
+                col = DUR_COL.get(h, "#888888")
+                c = curves[(curves.rate == r) & (curves.hours == h)].sort_values("power_mw")
+                ax.plot(c.power_mw, c.npv, "-o", color=col, lw=2.2, ms=7)
+                bb = best[(best.rate == r) & (best.hours == h)].iloc[0]
+                ax.plot(bb.best_mw, bb.best_npv, marker="*", ms=32, color=col, mec="white", mew=1.6, zorder=6)
+                sign = "+" if bb.best_npv >= 0 else "−"
+                # NPV in bold (mathtext; default fontset is DejaVu Sans, same as the text)
+                entries.append((h, f"{h:g}-Hour: {bb.best_mw:g} MW, " + r"$\mathbf{" + sign + r"\$" +
+                                f"{abs(bb.best_npv):.1f}M" + "}$"))
+            lg = ax.legend([Line2D([], [], ls="", marker="*", ms=22, color=DUR_COL.get(h, "#888888"), mec="white")
+                            for h, _ in entries], [t for _, t in entries], loc="lower left", fontsize=12.5,
+                           title="Best Size (★)", title_fontsize=12.5, frameon=True, fancybox=False, framealpha=1,
+                           edgecolor=INK2, handletextpad=.3, borderpad=.6)
+            lg._legend_box.align = "left"
+            ax.axhline(0, color=INK, lw=.9)
+            _style(ax)
+            ax.tick_params(labelsize=14, colors=INK)
+            ax.set_ylabel("Lifetime NPV (\\$M)", fontsize=15, color=INK)
+            bb = best[best.rate == r].iloc[0]
+            # panel label inside the plot (top left) so the rows can sit flush
+            ax.text(.02, .965, f"{r:.2%}/yr Load Growth", transform=ax.transAxes, ha="left", va="top",
+                    fontsize=18, fontweight="bold", color=INK, bbox=dict(fc="white", ec="none", pad=1.5))
+            ax.text(.02, .80, f"×{bb.load_2027:.2f} in 2027 → ×{bb.load_2041:.2f} in 2041", transform=ax.transAxes,
+                    ha="left", va="top", fontsize=13, color=INK, bbox=dict(fc="white", ec="none", pad=1.5))
+        lo, hi = curves.npv.min(), curves.npv.max()
+        axs[0, 0].set_ylim(lo - .06 * (hi - lo), hi + .48 * (hi - lo))   # headroom for the in-plot panel label
+        axs[-1, 0].set_xlabel("Battery Power (MW)", fontsize=15, color=INK)
+        handles = [Line2D([], [], color=DUR_COL[h], lw=2.2, marker="o", ms=7, label=f"{h:g}-Hour Battery") for h in hours]
+        handles.append(Line2D([], [], ls="", marker="*", ms=22, color=INK2, mec="white", label="Best Size per Duration"))
+        fh = fig.get_figheight()
+        fig.legend(handles=handles, loc="upper center", ncol=2, frameon=True, fancybox=False,
+                   edgecolor=INK2, framealpha=1, fontsize=13.5, bbox_to_anchor=(.5, 1 - 0.62 / fh),
+                   handlelength=2.0, columnspacing=1.6, borderpad=.7)
+        fig.suptitle("Lifetime NPV by Battery Size (Installed 2027)", fontsize=18, color=INK,
+                     x=.012, ha="left", y=1 - 0.12 / fh)
+        fig.subplots_adjust(left=.15, right=.975, top=1 - 1.85 / fh, bottom=1.0 / fh, hspace=.05)
+        fig.savefig(out_png, dpi=170); plt.close(fig)
 
 
 # ---------------------------------------------------------------- sweep NPV vs MW

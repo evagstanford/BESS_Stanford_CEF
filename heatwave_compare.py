@@ -127,11 +127,15 @@ def main():
                Patch(color=DIS, alpha=.45, label="Battery Discharge"),
                Patch(color=CHG, alpha=.40, label="Battery Charge"),
                Patch(facecolor=SHED, edgecolor=INK, hatch="////", alpha=.85, label="Unserved Load"),
-               Line2D([], [], color=INK, ls="--", lw=1, label=f"{lim:.0f} MW Import Limit"),
-               Patch(color=WIN, label="4–9 PM Peak Window")]
-    fig.legend(handles=handles, loc="upper center", ncol=4, frameon=True, fancybox=False, edgecolor=INK2,
-               framealpha=1, fontsize=13.5, bbox_to_anchor=(.5, .958), handlelength=2.0, columnspacing=1.6,
-               borderpad=.7)
+               Line2D([], [], color=INK, ls="--", lw=1, label=f"{lim:.0f} MW Import Limit")]
+    # key right-aligned with the right edge of the plots (subplots_adjust right=.985)
+    fig.legend(handles=handles, loc="upper right", ncol=3, frameon=True, fancybox=False, edgecolor=INK2,
+               framealpha=1, fontsize=13.5, bbox_to_anchor=(.985, .958), handlelength=2.0, columnspacing=1.6,
+               borderpad=.7, borderaxespad=0)
+    # the shaded window is labelled once, on the first panel, instead of in the key
+    ax0 = axs[0, 0]
+    ax0.text(mdates.date2num(t0 + pd.Timedelta(hours=18, minutes=30)), .97, "4–9 PM\nPeak",
+             transform=ax0.get_xaxis_transform(), ha="center", va="top", fontsize=13.5, color="#8a6d00")
     fig.suptitle(f"Heat Wave of {day:%B} {day.day}, {day.year}: No Battery vs {a.battery.replace(' x ', ' × ')}",
                  fontsize=18, color=INK, x=.012, ha="left", y=.988)
     fig.subplots_adjust(left=.07, right=.985, top=.765, bottom=.085, hspace=.26, wspace=.08)
