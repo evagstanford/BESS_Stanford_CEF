@@ -9,8 +9,8 @@ Charts for the finalist batteries (default 15 MW x 8h and 34 MW x 4h, from lifet
                             2041 load, with each battery's annual demand-charge savings
   3. heatday.png            the extreme heat day (default 2022-09-06) at actual load and at 2041
                             load: load, grid import, battery, unserved load; that day's savings
-  4. savings_by_year.png    nominal savings per year by stream, top-ups and payback year for one battery
-                            (--savings-battery, default 15 MW x 8h); savings_by_year.csv has both finalists
+  4. savings_by_year.csv    nominal savings per year by stream for both finalists, 2025 weather
+                            (the chart is drawn by charts.py from the 2023-25 average, weather_avg.py)
 
 usage:
   python finalists.py --load "../261111 Electric Load Data Request.xlsx" --out results_finalists_2025
@@ -42,7 +42,6 @@ ap.add_argument("--rates", default="0.009,0.0125,0.016")
 ap.add_argument("--levels", default="1.0,1.1,1.2,1.25,1.3")
 ap.add_argument("--cache", default="results_sweep_2025/sweep_annual.csv")
 ap.add_argument("--workers", type=int, default=None)
-ap.add_argument("--savings-battery", default="15 MW x 8h", help="battery drawn in savings_by_year.png (CSV has all)")
 ap.add_argument("--out", default="results_finalists_2025")
 
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
@@ -244,7 +243,8 @@ def main():
         fig.legend(handles=handles, loc="upper right", ncol=len(handles), frameon=True, fancybox=False, edgecolor=INK2,
                    framealpha=1, fontsize=13.5, bbox_to_anchor=(.985, .9), borderpad=.7, borderaxespad=0,
                    columnspacing=1.6)
-        fig.suptitle(f"Monthly Peak Grid Import Sets the B-20 Demand Charge (\\${dc:.2f}/kW-Month)",
+        fig.suptitle(f"Monthly Peak Grid Import Sets the B-20 Demand Charge (\\${dc:.2f}/kW-Month), "
+                     f"{a.year} Weather",
                      x=.012, ha="left", fontsize=18, y=.985)
         fig.subplots_adjust(left=.065, right=.985, top=.76, bottom=.08, wspace=.06)
         fig.savefig(f"{a.out}/monthly_peak.png", dpi=160); plt.close(fig)
@@ -322,42 +322,8 @@ def main():
         lives[b.name] = (life, y)
     pd.concat(out).round(0).to_csv(f"{a.out}/savings_by_year.csv", index=False)
 
-    chart_bat = a.savings_battery if a.savings_battery in lives else names[0]
-    life, y = lives[chart_bat]
-    op = y[y.year >= ec.start_year]
-    cum = y.net.cumsum()
-    pb = y.year[cum >= 0]
-    payback = f"Pays Back in {int(pb.iloc[0])}" if len(pb) else "No Payback in 15 Years"
-    with plt.rc_context({"font.size": 13}):
-        fig, ax = plt.subplots(figsize=(13, 7.6))
-        up = np.zeros(len(op)); dn = np.zeros(len(op))
-        for k, lab, c in STREAMS:
-            v = op[k].values / 1e6
-            ax.bar(op.year, np.clip(v, 0, None), bottom=up, color=c, edgecolor="white", lw=1.2, width=.78, label=lab)
-            ax.bar(op.year, np.clip(v, None, 0), bottom=dn, color=c, edgecolor="white", lw=1.2, width=.78)
-            up += np.clip(v, 0, None); dn += np.clip(v, None, 0)
-        for x_, u, d_ in zip(op.year, up, dn):      # yearly totals, bold
-            ax.text(x_, u + .12, f"\\${u:.1f}M", ha="center", va="bottom", fontsize=12.5, fontweight="bold", color=INK)
-            if d_ < -1:                               # top-up years
-                ax.text(x_, d_ - .12, f"−\\${-d_:.1f}M", ha="center", va="top", fontsize=12.5, fontweight="bold",
-                        color=INK)
-        ax.axhline(0, color=INK, lw=1); style(ax); ax.grid(axis="x", visible=False)
-        ax.set_ylim(dn.min() - 1.0, up.max() + 1.0)
-        ax.set_xticks(op.year[::2])
-        ax.tick_params(labelsize=14, colors=INK)
-        ax.set_ylabel("Savings per Year (Nominal \\$M)", fontsize=15)
-        ax.set_title(f"Capex \\${-y.capex.sum() / 1e6:.1f}M in {ec.start_year}   ·   {payback}   ·   "
-                     f"Lifetime NPV \\${life['npv']:.1f}M", loc="left", fontsize=15.5, fontweight="bold", color=INK, pad=12)
-        h, l = ax.get_legend_handles_labels()
-        fig.legend(h[:len(STREAMS)], l[:len(STREAMS)], loc="upper right", ncol=3, frameon=True, fancybox=False,
-                   edgecolor=INK2, framealpha=1, fontsize=13.5, bbox_to_anchor=(.985, .875), borderpad=.7,
-                   borderaxespad=0, columnspacing=1.6)
-        fig.suptitle(f"What Stanford Saves Each Year with {chart_bat.replace(' x ', ' × ')}",
-                     x=.012, ha="left", fontsize=18, y=.985)
-        fig.text(.012, .925, f"{mid:.2%}/yr Load Growth · {a.year} Prices Escalated {ec.inflation:.1%}/yr",
-                 ha="left", va="top", fontsize=14, color=INK2)
-        fig.subplots_adjust(left=.075, right=.985, top=.685, bottom=.075)
-        fig.savefig(f"{a.out}/savings_by_year.png", dpi=160); plt.close(fig)
+    # savings_by_year.png is drawn by charts.py from the 2023-25 weather average (weather_avg.py);
+    # this script writes the 2025-weather CSV only.
     print("done ->", a.out)
 
 

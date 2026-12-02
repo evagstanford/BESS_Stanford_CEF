@@ -71,91 +71,116 @@ To test without real data: `python make_placeholder_data.py data/placeholder_loa
 
 ## Conclusions
 
-All NPVs: 15 yr, 5 % nominal discount, base RA ($38/kW-mo Jul–Sep, $14 other months), no ITC unless stated, $M.
+**Base case:** the average of the 2023, 2024 and 2025 weather years. Each year uses its own 15-min load shape and its
+own DLAP prices, scaled by the same growth path from the 2025 data year (`weather_avg.py`, `bill_co2.py`). 2022 combines
+the September heat wave with gas-crisis prices at about 2× 2025, so it is a separate **heat-wave stress case**: 2022
+load with 2023–25 prices (`heatwave_stress.py`). All NPVs: 15 yr, 5 % nominal discount, base RA ($38/kW-mo Jul–Sep,
+$14 other months), load +1.25 %/yr (EIA midpoint), no ITC, unless stated.
 
 ### How the analysis fits together
 
-Both stages use the same year-long dispatch LP, tariff, RA rule, VOLL and 54 MW limit, and the same NPV method.
+All stages use the same year-long dispatch LP, tariff, RA rule, VOLL and 54 MW limit, and the same NPV method.
 
 | Stage | Folders | Question | Method |
 |---|---|---|---|
-| 1. Screening and operations | `results_2022` … `results_2025`, `results_2025_noRA` | What does a battery do on Stanford's load, and how robust is its value across years and to RA? | Four batteries: two presets (10×4, 20×4 MW × h) and the two Stage 2 finalists (15×8, 34×4) at fixed load multipliers ×1.0–1.3, each price/load year 2022–2025. Dispatch charts, peak reduction, stress tests, CO₂, NPV. `noRA` re-optimizes the 2025 dispatch with no RA commitment |
-| 2. Sizing and lifetime | `results_sweep_2025` → `results_optsize_2025` → `results_lifetime_2025` → `results_finalists_2025`; `results_buildout_2025` | How big should it be, how does it age as load grows, and should it be built in phases? | MW × duration grid; sizing LP; one 2027 install over 2027–2041 with EIA load growth; tornado; finalist charts; phased build-out search |
+| 1. Screening and operations | `results_2022` … `results_2025`, `results_2025_noRA` | What does a battery do on Stanford's load, and how does its value vary by year and with RA? | Four batteries (10×4, 20×4 MW × h presets and the finalists 15×8, 34×4) at fixed load ×1.0–1.3, each price/load year 2022–2025 on its own. Dispatch charts, peak reduction, stress tests, CO₂, NPV |
+| 2. Sizing and lifetime | `results_sweep_2025`, `results_optsize_2025`, `results_lifetime_2025`, `results_finalists_2025`, `results_buildout_2025` | How big, how does it age as load grows, should it be phased? | Size grid and sizing LP; one 2027 install over 2027–2041 with EIA load growth, averaged over 2023–25 weather (`weather_avg.py`); tornado; build-out search (2025 weather) |
+| 3. Bill, stress and reliability | `results_bill_2025`, `results_bill_2025_noRA` | What happens to the bill, in a heat-wave year, to reliability, and without RA? | Yearly bill with and without each finalist; 2022 heat-wave stress case; LOLE/LOLH/EUE with a 5.4 % battery forced-outage rate; no-RA re-dispatch |
 
-Stage 2 refines Stage 1: continuous sizes instead of four presets, a load path instead of static multipliers, and a
-sensitivity on every major input. Stage 2 uses 2025 only. Stage 1 shows 2025 is the lowest-value year of the four,
-so it is the conservative choice.
+Charts labelled "2025 weather" (`monthly_peak.png`, the Stage 1 folders, `sweep_npv.png`, the build-out) show one year;
+the lifetime, tornado, savings-by-year and timeline charts use the 2023–25 average.
 
 ### Findings
 
-**1. Recommended battery: about 15 MW × 8 h, installed 2027.** It has the highest lifetime NPV at all three EIA
-growth rates: $16.7M / $18.8M / $26.6M at 0.9 / 1.25 / 1.6 %/yr ($29.1M with the 30 % ITC). 34 MW × 4 h is within
-$0.4M, but it costs $45.7M against $34.4M up front. 8 h is preferred because:
-- it earns RA on its full nameplate (1.0×, against 0.66× for 4 h);
-- it cycles less (~230 against ~300 cycles/yr), so it fades less;
-- it carries more energy for multi-hour overloads as load grows.
+**1. The two finalists are close; 4 h leads on NPV and 8 h on robustness.** Lifetime NPV, base case:
 
-Nominal payback is about 2034 (`results_finalists_2025/savings_by_year.csv`).
+| Battery | 2023 | 2024 | 2025 | **Base (avg)** | Heat-wave stress | No RA credit |
+|---|---|---|---|---|---|---|
+| 15 MW × 8 h | $21.5M | $23.1M | $18.8M | **$21.1M** | $39.0M | −$8.9M |
+| 34 MW × 4 h | $24.1M | $24.8M | $18.4M | **$22.4M** | $39.7M | −$18.9M |
 
-The two finalists are close on NPV, and which one leads depends on load growth. At fixed load (×1.0, no growth),
-34 MW × 4 h is slightly ahead in every price year: $15.3M against $14.9M in 2025, and $33.8M against $29.4M in 2022.
-15 MW × 8 h is ahead only once load grows. The choice of 8 h therefore rests on robustness, not on a large NPV gap:
-- if avoided RA isn't credited, it loses $13.9M against $24.5M for 34 × 4 h (`results_2025_noRA`, ×1.0, no ITC);
-- it costs $11M less up front;
-- it saves about $680k/yr on B-20 demand charges, while 34 × 4 h saves roughly nothing, because holding RA every evening
-  leaves it no energy to shave peaks (`results_finalists_2025/monthly_peak.png`).
+- The NPV curves are flat at the top. The best 8 h size is 17–18 MW ($21.2M) and 15 MW is within $0.1M; the best 4 h
+  size is 37–40 MW ($20.4–29.4M across the growth rates), $1.7M / $1.2M / $0.5M above the best 8 h size at
+  0.9 / 1.25 / 1.6 %/yr growth.
+  2-hour batteries are well behind (31–34 MW, $10–20M).
+- 34 × 4 h leads in 2023 and 2024; 15 × 8 h leads only in 2025. The gap is small next to the uncertainty in RA price
+  (the tornado's RA bar alone spans $26M).
+- **Recommendation: about 15–18 MW × 8 h**, accepting about $1.3M less base-case NPV for:
+  - **half the downside if RA isn't credited:** −$8.9M against −$18.9M;
+  - **$11M less capex:** $34.5M against $45.7M;
+  - **demand-charge savings:** about $600–700k/yr, while 34 × 4 h saves little or nothing, because holding RA through
+    every 4–9 PM window leaves it no energy to shave the monthly peak (`results_finalists_2025/monthly_peak.png`).
+- If the team weights expected NPV over downside, 34–40 MW × 4 h is the alternative. It is also more reliable in the
+  most extreme case tested (heat-wave weather at 1.6 %/yr: LOLE 1.3 against 4.8 days/yr in 2041).
 
-**2. Avoided RA is most of the value, and the size depends on it.**
-- For the 15 × 8 battery in 2027, avoided RA is $3.6M of $4.5M gross savings. B-20 demand charges are $0.7M and energy arbitrage is $0.2M.
-- In `results_2025_noRA`, with the dispatch re-optimized without RA, only 10 MW × 4 h is positive: +$1.2M, or +$5.1M with ITC. Every larger battery is negative at ×1.0, even with ITC: 20 × 4 h −$8.6M, 15 × 8 h −$13.9M, 34 × 4 h −$24.5M without ITC (−$1.0M, −$4.2M, −$11.8M with it).
-- In the sweep, the best size shrinks with the RA price: 15 MW × 8 h at the base price, 5 MW × 8 h at $14 flat, and about 5 MW × 2 h at $0–5. The $0–5 rows use the RA-tuned dispatch, so they understate those cases slightly.
-- The battery case is therefore mainly a case about whether Stanford's avoided RA procurement is real (see *RA and Slice-of-Day* below).
+**2. What 15 MW × 8 h is worth** (`savings_by_year.png`, `timeline_15x8.png`). Capex $34.5M in 2027; savings $4.6M/yr
+in 2027 rising to $8.6M/yr in 2041; top-ups of about $3.0M in 2032 and 2037; pays back in 2034; lifetime NPV $21.1M,
+or $31.5M with the 30 % ITC. Over 15 years it cuts the bill by $27.8M and avoids $6.2M of load shedding at VOLL
+(`results_bill_2025/stress_summary.csv`).
 
-**3. The result holds across price years.** NPV at ×1.0, no ITC:
+**3. Avoided RA is most of the value, and the size depends on it.**
+- In 2027, avoided RA is $3.6M of the $4.6M saved; demand charges add $0.6M and energy arbitrage $0.5M.
+- Without RA credit (re-dispatched, `results_bill_2025_noRA/ra_compare.csv`) both finalists lose money; the best
+  no-RA size is **5 MW × 4 h, +$7.2M** (+$14.3M in the heat-wave case).
+- On CPUC system-average RA prices the 15 × 8 h NPV is $8.1M ($14 flat, 2023) to $34.2M ($26 flat, 2024).
+- The battery case is therefore mainly a case about whether Stanford's avoided RA procurement is real (see
+  *RA and Slice-of-Day* below).
 
-| Battery | 2022 | 2023 | 2024 | 2025 |
-|---|---|---|---|---|
-| 15 MW × 8 h | $29.4M | $19.5M | $15.4M | $14.9M |
-| 34 MW × 4 h | $33.8M | $22.3M | $17.6M | $15.3M |
+**4. Weather matters; prices from 2022 would overstate the case.** A single weather year moves the 15 × 8 h NPV from
+$18.8M (2025) to $23.1M (2024). Heat-wave weather (2022 load at 2023–25 prices) raises it to $39.0M, mostly from
+avoided shedding. Stage 1's full 2022 year (heat wave plus gas-crisis prices) gives far higher values and is not used
+for the recommendation.
 
-2022 (heat wave, high gas prices) is the best year. In the tornado, using 2022 instead of 2025 moves the finalist from $18.8M to $46.8M.
+**5. Load growth makes the battery a reliability asset, but it doesn't reach the planning standard alone.**
+`lole.py`, 54 MW import limit, base case, 2041 at 1.25 %/yr, battery forced-outage rate 5.4 % (CPUC SERVM; 2.1–10.8 %
+range):
 
-**4. Load growth turns the battery into a reliability asset.** Against the 54 MW import limit, using 2025 load:
+| | No battery | 15 MW × 8 h or 34 MW × 4 h |
+|---|---|---|
+| LOLE (days/yr with any shed) | 10.7 | 0.58 (0.22–1.15) |
+| EUE (MWh/yr) | 79 | 4.3 |
+| First year above 0.1 day/yr | 2032 | 2036 |
 
-| Load | No BESS | 10 MW × 4 h | 20 MW × 4 h, 15 MW × 8 h, 34 MW × 4 h |
-|---|---|---|---|
-| ×1.1 | 1 day, 0.4 MWh shed | none | none |
-| ×1.2 | 8 days, 41 MWh | none | none |
-| ×1.3 | 49 days, 473 MWh | 2 days, 28 MWh | none |
+- With the battery, the remaining LOLE comes from days when the battery is unavailable (LOLE = f × no-battery days),
+  so both finalists score the same in the base case. In heat-wave weather: 16 days/yr without, 0.86 with.
+- Neither battery keeps the campus at the 1-day-in-10-years standard past the mid-2030s at 1.25 %/yr. Reliability
+  beyond that needs a larger or second battery (see 6) or more import capacity.
 
-At ×1.3 every battery's NPV jumps to $86–96M, mostly from avoided load shedding valued at VOLL ($15,000/MWh). Treat
-those values as indicative, because they scale with VOLL. On the 2022 heat day at 2041 load (1.25 %/yr), the campus
-sheds 56 MWh without a battery and none with either finalist.
+**6. Build in phases** (`results_buildout_2025`, 2025 weather).
+- The build-out search prefers starting smaller and adding later. The best 8 h plan is 15 MW in 2027 plus 25 MW in
+  2041: $6.7M/yr equivalent annual value, against $2.7M/yr for 15 MW built once. Compare plans on EAV, not NPV,
+  because the horizons differ (2055 against 2041).
+- The 2041 "addition" is really a larger replacement: the 2027 battery retires after 2041. Additions in the 2030s
+  barely matter.
+- About $70M of the plan's $101.7M NPV is avoided shedding at VOLL from 2041 to 2055 at ×1.3 load, so the second
+  battery's value depends on that load path and on VOLL.
+- **Recommendation:** install ~15–18 MW × 8 h, reserve site space and interconnection for expansion, and decide the
+  second tranche once StanfordNext and compute load are known.
 
-**5. Build in phases.**
-- The build-out search prefers starting smaller and adding later. The best 8 h plan is 15 MW in 2027 plus 25 MW in 2041: $6.7M/yr equivalent annual value, against $2.7M/yr for 15 MW built once.
-- Compare these plans on EAV, not NPV, because the horizons differ (2055 against 2041).
-- The 2041 "addition" is really a larger replacement: the 2027 battery retires after 2041, so the two overlap for one year. Additions in the 2030s barely matter (they change NPV by less than $0.3M).
-- About $70M of the plan's $101.7M NPV is avoided shedding at VOLL from 2041 to 2055, when load stays at ×1.3. The second battery's value therefore depends on that load path and on VOLL.
-- The build-out uses a steeper load path (linear to ×1.3 by 2041) than the EIA midpoint (×1.22). That is why its single-install NPV ($28.2M) is above the lifetime result ($18.8M).
-- **Recommendation:** install ~15 MW × 8 h, reserve site space and interconnection for expansion, and decide the second tranche once StanfordNext and compute load are known.
+**7. Peak and stress days** (Stage 1, 2025 weather, ×1.0).
+- With peak-targeted dispatch, the highest 4–9 PM draw falls from 45.9 MW to 30.9 MW with 15 MW × 8 h and 19.5 MW
+  with 34 MW × 4 h.
+- On the 2022-09-06 heat-wave day, 15 × 8 h lowers the 4–9 PM peak from 49.6 to 34.7 MW at actual load, and at ×1.3
+  load cuts shedding from 95 MWh to 5 MWh (`heatwave_compare_15x8.png`).
 
-**6. Peak and stress days.**
-- With peak-targeted dispatch at ×1.0 (2025), the highest 4–9 PM draw falls from 45.9 MW to 30.9 MW with 15 MW × 8 h, 19.5 MW with 34 MW × 4 h, and 35.9 MW with 10 MW × 4 h.
-- Every battery size carries the 2022 heat-wave day and the one-chiller-out proxy at ×1.0 without shedding load.
-- Cost-minimizing dispatch does not target the peak. Peak figures come from the `peakobj_*` columns.
-
-**7. Emissions are a small side effect, and their sign depends on the dispatch.**
-- Cost-minimizing dispatch with RA avoids 0.4–1.2 kt CO₂/yr (2025, ×1.0); 15 MW × 8 h avoids the least (0.4 kt).
-- Without RA, 15 MW × 8 h and 34 MW × 4 h *increase* emissions by ~0.4–0.5 kt/yr, because price arbitrage plus the 15 % round-trip loss doesn't follow marginal emissions.
-- Peak-targeted dispatch avoids 1.7–4.8 kt/yr (4.5 kt for 15 MW × 8 h).
+**8. Emissions are a small side effect, and their sign depends on the dispatch** (Stage 1, 2025, ×1.0).
+- Cost-minimizing dispatch with RA avoids 0.4–1.2 kt CO₂/yr; 15 MW × 8 h avoids the least (0.4 kt).
+- Without RA, 15 × 8 h and 34 × 4 h *increase* emissions by ~0.4–0.5 kt/yr: price arbitrage plus the 15 % round-trip
+  loss doesn't follow marginal emissions. Peak-targeted dispatch avoids 1.7–4.8 kt/yr.
 - CO₂ supports the case but does not drive it.
 
-### Reliability metrics: what is reported and what is not
+### Reliability metrics
 
-- **Reported:** loss-of-load days per year (`days_with_shed`) and unserved energy (`unserved_mwh`), measured against the 54 MVA import limit on historical load. These are deterministic counts on each data year.
-- **Not reported: LOLE / LOLP.** Those need a probabilistic model, e.g. Monte Carlo over load, feed outages and chiller failures. With four historical years, the deterministic counts are the defensible measure.
-- **Not used: ELCC.** CPUC no longer uses ELCC to count storage under slice-of-day. The campus-level equivalent is **load-carrying capability**: how much growth each battery absorbs with zero shed. That is between ×1.0 and ×1.1 with no battery, at least ×1.2 with 10 × 4, and more than ×1.3 with 20 MW × 4 h, 15 MW × 8 h or 34 MW × 4 h (finer steps between ×1.2 and ×1.3 would pin these down).
+- **LOLE, LOLH, EUE and LOLP** (`lole.py`, see *Reliability* under the finalist tools): days and hours per year with
+  any load shed at the 54 MW import limit, expected unserved energy, and the chance of at least one shed day. The
+  planning standard is LOLE 0.1 day/yr.
+- Battery availability uses a forced-outage rate of 5.4 % (CPUC SERVM battery EFOR, RA 2024 study year), range
+  2.1–10.8 %.
+- Limits: days are treated as independent, feeder outages are not modelled, and the load and weather come from four
+  historical years rather than a probabilistic set, so LOLP is indicative.
+- **ELCC is not used.** CPUC counts storage under slice-of-day, not ELCC. The campus-level equivalent is load-carrying
+  capability: the growth each battery absorbs before LOLE passes 0.1 day/yr (about 2032 without a battery, 2036 with
+  either finalist, at 1.25 %/yr).
 
 ### RA and Slice-of-Day
 
@@ -168,17 +193,23 @@ The model's RA rule is a simplified version of this:
 - capped by usable energy over 5 h, which is why a 4-h battery earns 0.66× its nameplate.
 
 It likely overstates RA value in three ways:
-- **Midday charging is ignored.** Charging adds to Stanford's obligation in those hours. The effect is small because midday hours have surplus solar.
-- **The battery may not count in the forecast.** A behind-the-meter battery lowers the obligation only if the load forecast that sets it reflects the battery.
-- **The RA price is unsourced.** The $38/$14 is an estimate. On CPUC system averages, the finalist's NPV is $5.8M ($14 flat, 2023) to $31.8M ($26 flat, 2024).
+- **Midday charging is ignored.** Charging adds to Stanford's obligation in those hours. The effect is small because
+  midday hours have surplus solar.
+- **The battery may not count in the forecast.** A behind-the-meter battery lowers the obligation only if the load
+  forecast that sets it reflects the battery.
+- **The RA price is unsourced.** The $38/$14 is an estimate. On CPUC system averages, the 15 × 8 h NPV is $8.1M
+  ($14 flat, 2023) to $34.2M ($26 flat, 2024).
 
 Next step: confirm with Stanford and its DA supplier who holds the RA obligation and how a campus battery would be
-counted. If it isn't counted, use `results_2025_noRA`.
+counted. If it isn't counted, use the no-RA results (`results_bill_2025_noRA`).
 
 ### What would change the recommendation
 
-- In the one-at-a-time tornado, 15 MW × 8 h stays positive in every case: lowest $5.8M (RA $14 flat), $10.0M (NREL high capex), $11.6M (7 % discount).
-- It does **not** stay positive if avoided RA is not credited. In that case a battery is marginal, about 5–10 MW at best, unless load growth makes import-limit relief valuable.
+- In the one-at-a-time tornado (`tornado.png`, 2023–25 average), 15 MW × 8 h stays positive in every case: lowest
+  $8.1M (RA $14 flat), $12.3M (NREL high capex), $13.6M (7 % discount).
+- It does **not** stay positive if avoided RA is not credited (−$8.9M). Then a small battery, about 5 MW × 4 h, is the
+  better choice.
+- A stronger preference for expected NPV over downside favours 34–40 MW × 4 h (about +$1.3M in the base case).
 - Results assume perfect foresight and utility-scale costs (see *Limitations*), so they are upper bounds.
 
 ## Stanford's market status: what we assume and why
@@ -375,6 +406,14 @@ The LP's NPV estimate is a little higher than the full model's because its dispa
 (augmentation cost per MWh discharged) and capacity together; the full-model NPV is the one reported.
 
 ## Lifetime with load growth (`lifetime.py`)
+
+**Weather average** (`weather_avg.py`): repeats the lifetime curves, the 1-MW best-size check, the finalists' savings by
+year and the tornado for each weather year 2023, 2024 and 2025 (own load shape and prices, same growth path from 2025)
+and averages them, matching `bill_co2.py`'s base case. Outputs `lifetime_curves_2023_25.csv`, `lifetime_best_2023_25.csv`,
+`tornado_2023_25.csv` and `results_finalists_2025/savings_by_year_2023_25.csv`; `python charts.py` then draws
+`lifetime_npv.png`, `tornado.png`, `savings_by_year.png` and `timeline_15x8.png` from them. The 2023 and 2024 runs are
+cached in `results_lifetime_2025/cache_<year>.csv` (first run ~25 min on 8 cores). The tables below are the 2025-weather
+results from `lifetime.py`.
 
 One battery installed in 2027, run 2027–2041, no later additions.
 

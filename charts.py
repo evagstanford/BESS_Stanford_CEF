@@ -9,6 +9,8 @@ Charts for the sizing stage, drawn from saved CSVs (no LP runs).
   sweep_npv.png          results_sweep_2025      15-yr NPV vs MW at fixed load multipliers
   tornado.png            results_lifetime_2025   one-at-a-time sensitivity of the best battery's NPV
   timeline_15x8.png      results_finalists_2025  simplified 2027-2041 timeline of 15 MW x 8h (milestones, savings, NPV)
+  savings_by_year.png    results_finalists_2025  nominal savings per year for 15 MW x 8h
+Lifetime, tornado, savings and timeline use the 2023-25 weather average from weather_avg.py when present.
 
 buildout.py, lifetime.py and size_sweep.py call the same functions, so a re-run gives the same charts.
 """
@@ -179,7 +181,7 @@ def plot_buildout_fleet(best: pd.DataFrame, out_png, start=2027, ramp_end=2041, 
 
 # ---------------------------------------------------------------- simplified life timeline for one battery
 def plot_battery_timeline(sby: pd.DataFrame, life_best: pd.DataFrame, tornado: pd.DataFrame, bo_best: pd.DataFrame,
-                          out_png, battery="15 MW x 8h", rate=0.0125):
+                          out_png, battery="15 MW x 8h", rate=0.0125, weather=None):
     """Milestones of one battery's life (install, top-ups, payback, end of life) with savings and NPV.
     sby: results_finalists_2025/savings_by_year.csv; life_best: lifetime_best.csv; tornado: tornado.csv;
     bo_best: buildout_best.csv (for the follow-on battery). Type sizes match heatwave_compare_15x8.png."""
@@ -192,8 +194,12 @@ def plot_battery_timeline(sby: pd.DataFrame, life_best: pd.DataFrame, tornado: p
     tops = [(int(r.year), -r.augmentation / 1e6) for r in op.itertuples() if r.augmentation < -1]
     cum = y.net.cumsum()
     payback = int(y.year[cum >= 0].iloc[0]) if (cum >= 0).any() else None
-    lb = life_best[(life_best.rate.round(4) == round(rate, 4)) & (life_best.best_battery == battery)]
-    npv = float(lb.best_npv.iloc[0]) if len(lb) else None
+    lb = life_best[(life_best.rate.round(4) == round(rate, 4))]
+    if "npv" in y.columns:
+        npv = float(y.npv.iloc[0])
+    else:
+        lbb = lb[lb.best_battery == battery]
+        npv = float(lbb.best_npv.iloc[0]) if len(lbb) else None
     g0, g1 = (float(lb.load_2027.iloc[0]), float(lb.load_2041.iloc[0])) if len(lb) else (None, None)
     itc = tornado[tornado.input.str.startswith("ITC")]
     npv_itc = float(itc.npv_b.iloc[0]) if len(itc) else None
@@ -255,19 +261,71 @@ def plot_battery_timeline(sby: pd.DataFrame, life_best: pd.DataFrame, tornado: p
             if npv_itc is not None:
                 txt += f"  ·  \\${npv_itc:.1f}M with 30% ITC"
             ax.text(start, ay - .02, txt, ha="left", va="top", fontsize=16, fontweight="bold", color=INK)
-        fig.suptitle(f"{nm} Battery: Timeline {start}–{end}", x=.012, ha="left", fontsize=18, y=.975)
+        fig.suptitle(f"{nm} Battery: Timeline {start}–{end}" + (f" ({weather} Weather)" if weather else ""),
+                     x=.012, ha="left", fontsize=18, y=.975)
         fig.subplots_adjust(left=.02, right=.98, top=.885, bottom=.01)
         fig.savefig(out_png, dpi=170); plt.close(fig)
 
 
+# ---------------------------------------------------------------- savings by year, one battery
+STREAMS = [("energy", "Energy (LMP)", "#257de0"), ("demand", "B-20 Demand Charge", "#6a4ce2"),
+           ("ra", "Avoided RA", "#00b894"), ("reliability", "Avoided Unserved Load (VOLL)", "#f2a600"),
+           ("om", "O&M", "#f47230"), ("augmentation", "Augmentation Top-Ups", "#ee7fac")]
+
+
+def plot_savings_by_year(sby: pd.DataFrame, out_png, battery="15 MW x 8h", rate=0.0125, weather="2025",
+                         escalation=0.025, npv=None):
+    """Stacked nominal savings per year for one battery, bold yearly totals, capex / payback / NPV headline.
+    sby: savings_by_year*.csv (lifetime_npv by_year rows, column battery; optional column npv)."""
+    y = sby[sby.battery == battery].sort_values("year")
+    op = y[y.capex == 0]
+    cum = y.net.cumsum()
+    pb = y.year[cum >= 0]
+    payback = f"Pays Back in {int(pb.iloc[0])}" if len(pb) else "No Payback in 15 Years"
+    if npv is None and "npv" in y.columns:
+        npv = float(y.npv.iloc[0])
+    with plt.rc_context({"font.size": 13}):
+        fig, ax = plt.subplots(figsize=(13, 7.6))
+        up = np.zeros(len(op)); dn = np.zeros(len(op))
+        for k, lab, c in STREAMS:
+            v = op[k].values / 1e6
+            ax.bar(op.year, np.clip(v, 0, None), bottom=up, color=c, edgecolor="white", lw=1.2, width=.78, label=lab)
+            ax.bar(op.year, np.clip(v, None, 0), bottom=dn, color=c, edgecolor="white", lw=1.2, width=.78)
+            up += np.clip(v, 0, None); dn += np.clip(v, None, 0)
+        for x_, u, d_ in zip(op.year, up, dn):      # yearly totals, bold
+            ax.text(x_, u + .12, f"\\${u:.1f}M", ha="center", va="bottom", fontsize=12.5, fontweight="bold", color=INK)
+            if d_ < -1:                               # top-up years
+                ax.text(x_, d_ - .12, f"−\\${-d_:.1f}M", ha="center", va="top", fontsize=12.5, fontweight="bold",
+                        color=INK)
+        ax.axhline(0, color=INK, lw=1); _style(ax, "y")
+        ax.set_ylim(dn.min() - 1.0, up.max() + 1.0)
+        ax.set_xticks(op.year[::2])
+        ax.tick_params(labelsize=14, colors=INK)
+        ax.set_ylabel("Savings per Year (Nominal \\$M)", fontsize=15)
+        head = f"Capex \\${-y.capex.sum() / 1e6:.1f}M in {int(op.year.min())}   ·   {payback}"
+        if npv is not None:
+            head += f"   ·   Lifetime NPV \\${npv:.1f}M"
+        ax.set_title(head, loc="left", fontsize=15.5, fontweight="bold", color=INK, pad=12)
+        h, l = ax.get_legend_handles_labels()
+        fig.legend(h[:len(STREAMS)], l[:len(STREAMS)], loc="upper right", ncol=3, frameon=True, fancybox=False,
+                   edgecolor=INK2, framealpha=1, fontsize=13.5, bbox_to_anchor=(.985, .875), borderpad=.7,
+                   borderaxespad=0, columnspacing=1.6)
+        fig.suptitle(f"What Stanford Saves Each Year with {battery.replace(' x ', ' × ')}",
+                     x=.012, ha="left", fontsize=18, y=.985)
+        fig.text(.012, .925, f"{rate:.2%}/yr Load Growth · {weather} Weather · Prices Escalated {escalation:.1%}/yr",
+                 ha="left", va="top", fontsize=14, color=INK2)
+        fig.subplots_adjust(left=.075, right=.985, top=.685, bottom=.075)
+        fig.savefig(out_png, dpi=160); plt.close(fig)
+
+
 # ---------------------------------------------------------------- lifetime NPV vs MW
-def plot_lifetime_npv(curves: pd.DataFrame, best: pd.DataFrame, out_png, year=2025):
+def plot_lifetime_npv(curves: pd.DataFrame, best: pd.DataFrame, out_png, year=2025, weather=None):
     """Lifetime NPV vs MW, one panel per load-growth rate, stacked vertically.
     Type sizes and boxed key match results_finalists_2025/heatwave_compare_15x8.png."""
     rates = sorted(curves.rate.unique())
     hours = sorted(curves.hours.unique())
     with plt.rc_context({"font.size": 13}):
-        fig, axs = plt.subplots(len(rates), 1, figsize=(7.2, 3.9 * len(rates) + 2.8), sharex=True, sharey=True,
+        fig, axs = plt.subplots(len(rates), 1, figsize=(7.2, 3.9 * len(rates) + 3.2), sharex=True, sharey=True,
                                 squeeze=False)
         for ax, r in zip(axs[:, 0], rates):
             entries = []
@@ -303,11 +361,13 @@ def plot_lifetime_npv(curves: pd.DataFrame, best: pd.DataFrame, out_png, year=20
         handles.append(Line2D([], [], ls="", marker="*", ms=22, color=INK2, mec="white", label="Best Size per Duration"))
         fh = fig.get_figheight()
         fig.legend(handles=handles, loc="upper center", ncol=2, frameon=True, fancybox=False,
-                   edgecolor=INK2, framealpha=1, fontsize=13.5, bbox_to_anchor=(.5, 1 - 0.62 / fh),
+                   edgecolor=INK2, framealpha=1, fontsize=13.5, bbox_to_anchor=(.5, 1 - 1.0 / fh),
                    handlelength=2.0, columnspacing=1.6, borderpad=.7)
-        fig.suptitle("Lifetime NPV by Battery Size (Installed 2027)", fontsize=18, color=INK,
+        fig.text(.012, 1 - 0.62 / fh, f"Installed 2027 · {weather or year} Weather", fontsize=14, color=INK2,
+                 ha="left", va="top")
+        fig.suptitle("Lifetime NPV by Battery Size", fontsize=18, color=INK,
                      x=.012, ha="left", y=1 - 0.12 / fh)
-        fig.subplots_adjust(left=.15, right=.975, top=1 - 1.85 / fh, bottom=1.0 / fh, hspace=.05)
+        fig.subplots_adjust(left=.15, right=.975, top=1 - 2.25 / fh, bottom=1.0 / fh, hspace=.05)
         fig.savefig(out_png, dpi=170); plt.close(fig)
 
 
@@ -361,7 +421,7 @@ def plot_sweep_npv(t: pd.DataFrame, ra_base: str, out_png, year=2025):
 
 
 # ---------------------------------------------------------------- tornado
-def plot_tornado(tor: pd.DataFrame, base: float, battery: str, rate: float, out_png, year=2025):
+def plot_tornado(tor: pd.DataFrame, base: float, battery: str, rate: float, out_png, year=2025, weather=None):
     """tor: tornado.csv (input, low_label, npv_a, high_label, npv_b). Bars colored by direction."""
     tor = tor.assign(span=(tor.npv_a - tor.npv_b).abs()).sort_values("span", ascending=True)
     fig, ax = plt.subplots(figsize=(9.5, 0.55 * len(tor) + 2.3))
@@ -387,33 +447,47 @@ def plot_tornado(tor: pd.DataFrame, base: float, battery: str, rate: float, out_
     ax.axvline(0, color=INK2, lw=.6, ls=":")
     _style(ax, "x")
     ax.spines["left"].set_visible(False)
-    ax.set_title(f"What moves the NPV of {battery}?\nInstalled 2027, load +{rate:.2%}/yr, {year} prices: "
+    ax.set_title(f"What moves the NPV of {battery}?\nInstalled 2027, load +{rate:.2%}/yr, "
+                 f"{(weather + ' weather') if weather else (str(year) + ' prices')}: "
                  f"base {base:+.1f} \\$M", fontsize=10.5, color=INK)
     ax.legend(handles=[Patch(color=UP, label="raises NPV"), Patch(color=DOWN, label="lowers NPV")],
               frameon=False, fontsize=8, loc="lower right")
     fig.text(.01, .01, "Each row changes one input to the labeled value(s), all else at base; a row with one bar has the base case "
              "as its other value. Largest effect at top.\nRA bars revalue the base dispatch (tuned for \\$38/\\$14). "
-             "Price-year bar re-dispatches with that year's prices and load shape (2022-2025 tested; 2025 is the lowest).",
+             + ("Weather-year bar: one year's load and prices instead of the average.\n"
+                "Heat-wave bar: 2022 load with 2023–25 prices (heatwave_stress.py)." if weather else
+                "Price-year bar re-dispatches with that year's prices and load shape (2022-2025 tested; 2025 is the lowest)."),
              fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, .06, 1, 1))
+    fig.tight_layout(rect=(0, .08, 1, 1))
     fig.savefig(out_png, dpi=150); plt.close(fig)
 
 
 if __name__ == "__main__":
+    import os
     import npv_report
+    W = "2023_25"                       # weather_avg.py output suffix; base case = average of 2023-2025 weather
+    WL = "2023–25"
+    have = lambda p: os.path.exists(p)
     bo = "results_buildout_2025"
     plot_buildout_timeline(pd.read_csv(f"{bo}/buildout_best.csv"), pd.read_csv(f"{bo}/buildout_schedules.csv"),
                            f"{bo}/buildout_timeline.png")
     plot_buildout_fleet(pd.read_csv(f"{bo}/buildout_best.csv"), f"{bo}/buildout_fleet.png")
-    lt = "results_lifetime_2025"
-    curves, best = pd.read_csv(f"{lt}/lifetime_curves.csv"), pd.read_csv(f"{lt}/lifetime_best.csv")
-    plot_lifetime_npv(curves, best, f"{lt}/lifetime_npv.png")
+    lt, fi, sw = "results_lifetime_2025", "results_finalists_2025", "results_sweep_2025"
+    avg = have(f"{lt}/lifetime_curves_{W}.csv") and have(f"{lt}/lifetime_best_{W}.csv")
+    curves = pd.read_csv(f"{lt}/lifetime_curves_{W}.csv" if avg else f"{lt}/lifetime_curves.csv")
+    best = pd.read_csv(f"{lt}/lifetime_best_{W}.csv" if avg else f"{lt}/lifetime_best.csv")
+    plot_lifetime_npv(curves, best, f"{lt}/lifetime_npv.png", weather=WL if avg else None)
     rates = sorted(best.rate.unique()); mid = rates[len(rates) // 2]
-    bm = best[best.rate == mid].sort_values("best_npv", ascending=False).iloc[0]
-    plot_tornado(pd.read_csv(f"{lt}/tornado.csv"), bm.best_npv, bm.best_battery, mid, f"{lt}/tornado.png")
-    sw = "results_sweep_2025"
+    tor_p = f"{lt}/tornado_{W}.csv" if have(f"{lt}/tornado_{W}.csv") else f"{lt}/tornado.csv"
+    tor = pd.read_csv(tor_p)
+    tbat = "15 MW x 8h"
+    base = float(tor[tor.input.str.startswith("ITC")].npv_a.iloc[0])      # the 0% ITC side is the base case
+    plot_tornado(tor, base, tbat, mid, f"{lt}/tornado.png", weather=WL if W in tor_p else None)
     plot_sweep_npv(pd.read_csv(f"{sw}/sweep_npv.csv"), npv_report.RA_BASE, f"{sw}/sweep_npv.png")
-    fi = "results_finalists_2025"
-    plot_battery_timeline(pd.read_csv(f"{fi}/savings_by_year.csv"), best, pd.read_csv(f"{lt}/tornado.csv"),
-                          pd.read_csv(f"{bo}/buildout_best.csv"), f"{fi}/timeline_15x8.png")
+    sby_p = f"{fi}/savings_by_year_{W}.csv" if have(f"{fi}/savings_by_year_{W}.csv") else f"{fi}/savings_by_year.csv"
+    sby = pd.read_csv(sby_p)
+    wl = WL if W in sby_p else "2025"
+    plot_savings_by_year(sby, f"{fi}/savings_by_year.png", battery=tbat, rate=mid, weather=wl)
+    plot_battery_timeline(sby, best, tor, pd.read_csv(f"{bo}/buildout_best.csv"), f"{fi}/timeline_15x8.png",
+                          weather=wl)
     print("charts redrawn")
