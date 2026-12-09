@@ -1,5 +1,5 @@
 """
-No battery vs 15 MW x 8h on the 2022-09-06 heat wave, at actual load and at x1.3 (one slide).
+No battery vs 15 MW x 8h on the 2022-09-06 heat wave, at actual load and at x1.3 (one figure).
 
     python heatwave_compare.py --load "261111 Electric Load Data Request.xlsx"
 

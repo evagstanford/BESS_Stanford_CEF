@@ -1,8 +1,8 @@
 # BESS for CEF: dispatch model (replaces DER-CAM / HOMER / DER-VET)
 
 A small linear program in Python (scipy/HiGHS, no license, no installer) that runs
-your Stanford 15-minute load data through each battery size and produces the outputs
-on your Approach slide.
+Stanford's 15-minute load data through each battery size and produces the dispatch,
+peak, cost, NPV, reliability and emissions results described below.
 
 ## Quick start
 
@@ -322,7 +322,7 @@ raise the monthly peak (negative demand-charge savings).
 
 Objectives: `cost` (min LMP × import + demand charge − RA), `peak` (annual runs: min the sum of daily max 4–9 PM draws without
 shedding more load, then cost; single days: min that day's max 4–9 PM draw),
-`eps` (cap 4–9 PM draw at X, min cost → the cost-vs-peak tradeoff curve on your Model slide).
+`eps` (cap 4–9 PM draw at X, min cost → the cost-vs-peak tradeoff curve, `tradeoff_heatwave.png`).
 
 **Load growth** (`--growth`) scales the measured load to represent StanfordNext / new compute.
 
@@ -361,7 +361,7 @@ The model does not value that yet.
 
 ## Outputs (in `--out`)
 
-| File | Slide it answers |
+| File | Contents |
 |---|---|
 | `annual_summary.csv` | per battery × growth: energy, demand-charge and total savings (total = energy + demand charge + unserved at VOLL), monthly peak demand, RA MW committed, unserved MWh, days with shed, cycles. **Peak reduction: use the `peakobj_*` columns** (annual runs with the battery dispatched to minimize the 4–9 PM peak). The `costrun_*` columns are the 4–9 PM draw in the cost-minimizing runs, which don't target the peak |
 | `peak_reduction.png` | highest and average-day 4–9 PM grid draw per battery, from the peak-objective runs |
