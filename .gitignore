@@ -13,3 +13,7 @@ data/oasis_dlap_*/
 
 # SGIP marginal emissions (WattTime data; download per README > Emissions)
 data/moer_*.csv
+
+# Report-writing and presentation notes (not part of the submission)
+paper_outline.pdf
+methods_notes.pdf
