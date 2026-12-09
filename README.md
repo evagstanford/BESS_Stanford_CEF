@@ -1,4 +1,4 @@
-# BESS for CEF: dispatch model (replaces DER-CAM / HOMER / DER-VET)
+# Battery Energy Storage Solutions for Stanford’s Heatwave Preparedness
 
 A small linear program in Python (scipy/HiGHS, no license, no installer) that runs
 your Stanford 15-minute load data through each battery size and produces the outputs
