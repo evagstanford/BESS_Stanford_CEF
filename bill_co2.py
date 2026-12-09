@@ -1,5 +1,5 @@
 """
-Bill comparison and CO2 for the finalist batteries (method in the finalists write-up).
+Bill comparison and CO2 for the finalist batteries.
 
 BILL: Stanford's whole electricity bill per year 2027-2041, with and without each battery.
     No battery   = energy + B-20 demand charge

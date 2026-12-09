@@ -1,5 +1,5 @@
 """
-Run every scenario in the BESS for CEF proposal and write tables + charts.
+Run every scenario of the BESS for CEF model and write tables + charts.
 
 usage:
   python run_scenarios.py --load data/<stanford file>.csv --prices data/<lmp>.csv \
