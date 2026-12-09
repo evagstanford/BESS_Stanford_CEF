@@ -220,7 +220,7 @@ These decisions shape every dollar figure in the model. They were made by the pr
 | Topic | What the model assumes | Why | To confirm |
 |---|---|---|---|
 | How Stanford buys energy | **Direct Access (DA).** Stanford buys its electricity at wholesale from its own suppliers (including its off-site solar), not bundled from PG&E. Energy is therefore priced at the **CAISO day-ahead LMP at `DLAP_PGAE-APND`**. | Under DA the generation half of the bill follows wholesale prices, so the battery's energy value is wholesale price spreads (cheap midday, expensive evening), not PG&E retail time-of-use rates. Source: [SESI](https://sesi.stanford.edu/energy-systems/electric-distribution). | Actual DA contract terms. A fixed-price PPA would mute the LMP spreads the model credits. |
-| Which price node | The PG&E default load aggregation point (DLAP), not Stanford's own pricing nodes. | Team decision: the DLAP is what a PG&E-area wholesale load is charged and is enough for a class project. | Stanford's actual settlement location. |
+| Which price node | The PG&E default load aggregation point (DLAP), not Stanford's own pricing nodes. | Team decision: the DLAP is what a PG&E-area wholesale load is charged. | Stanford's actual settlement location. |
 | How power is delivered | **PG&E Schedule B-20, transmission voltage**, as an unbundled DA customer. Stanford still pays PG&E delivery charges. | DA unbundles only generation. PG&E still owns the transmission feeding Stanford's substation, so delivery charges stay on the B-20 tariff. Source: [CPUC: Direct Access costs](https://www.cpuc.ca.gov/consumer-support/consumer-programs-and-services/electrical-energy-and-energy-efficiency/community-choice-aggregation-and-direct-access-/direct-access/learn-more-about-costs-and-rates). | |
 | Retail tariff energy rates | **Not used.** No B-20 $/kWh generation or TOU energy rates. | Stanford doesn't buy bundled generation, so those rates don't apply. An earlier version used wholesale prices only, and DA confirmed that was the right basis. | |
 | Demand charges | Only the **B-20 delivery max-demand charge, $17.19/kW-month**: the highest 15-min import at any time in the month, all year ($11.03 transmission + $0.03 reliability + $6.13 distribution). **Peak (4–9 PM) and part-peak delivery demand charges are $0.** | These are the delivery charges a DA transmission-voltage customer pays (rates supplied by the team from [PG&E B-20](https://www.pge.com/tariffs/assets/pdf/tariffbook/ELEC_SCHEDS_B-20.pdf), Sheets 61081/61082-E, eff. 2026-03-01). The charge is set by one 15-min interval per month, so it's optimized inside the LP, not added afterwards. Otherwise overnight charging would raise the peak. | Rates against the current tariff sheets. Whether any Stanford accounts take service at primary voltage, where higher distribution demand charges apply. |
@@ -587,13 +587,13 @@ parameter document (internal). "User" = a value chosen or supplied by the projec
 | ITC | 0 % and 30 % | `npv_report` | IRA §48E clean electricity ITC (storage eligible); tax-exempt entities can claim it via elective (direct) pay: [IRS elective pay FAQ](https://www.irs.gov/credits-deductions/elective-pay-and-transferability-frequently-asked-questions-elective-pay), [Treasury ITC elective pay explainer](https://home.treasury.gov/system/files/8861/ITC%20Elective%20Pay%20Explainer%20vF%201224_0.pdf), [DOE fact sheet for schools and universities](https://app.energy.gov/op-elective-pay-tool/files/fact-sheets/How%20to%20Access%20Clean%20Energy%20Tax%20Credits%20Using%20Elective%20Pay%20-%20Schools%20and%20Universities.pdf). Check current eligibility dates, phase-outs and domestic-content rules after the 2025 tax law changes |
 | Benefits counted | energy savings (LMP) + B-20 demand savings + avoided RA + avoided unserved load × VOLL − fixed O&M − augmentation top-ups; capex includes the day-1 oversize | `bess_model.npv` | |
 
-## Limitations to state in the report
+## Limitations
 
 1. **Thermal plant is not modeled explicitly.** The measured CEF load already contains the chillers'
    real response to tank levels, so the battery is optimized on top of it (same as DER-VET).
    That means the model can't co-optimize chillers and tanks with the battery.
 2. **One chiller out is a proxy:** one-third of the chiller share of 10 AM–3 PM CEF energy is moved into 4–9 PM.
-   Ask CEF what actually happens (backup chillers? curtailment?) and adjust.
+   CEF's actual contingency response (backup chillers, curtailment) is not modelled.
 3. Perfect foresight of prices and load over the whole year (the LP sees every day in advance). Real operation would
    need forecasts, so the savings are an upper bound. SoC is carried over continuously, so multi-day heat waves are
    handled; single-day charts show the day with the midnight SoC the year-long run left it at. The stress test
@@ -620,4 +620,4 @@ parameter document (internal). "User" = a value chosen or supplied by the projec
 DER-VET, HOMER and DER-CAM all expect a retail tariff or a single price series aligned to an 8760
 hourly load, and they don't easily take a hard 54 MVA import cap with load shedding allowed.
 A wholesale (direct-access) customer with a 15-minute load that already includes thermal-storage
-dispatch doesn't fit their defaults, so a small custom LP is the more transparent choice for a class project anyway.
+dispatch doesn't fit their defaults, so a small custom LP is the more transparent choice.
